@@ -1,0 +1,86 @@
+name: Build & Publish Auto-Update Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "SYNC_COMMIT"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build igris-companion.exe & latest.json
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout tracker repository
+        uses: actions/checkout@v4
+
+      - name: Compute release version
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = "1.0.${{ github.run_number }}"
+          $tag = "v$ver"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building IGRIS Companion $tag"
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Compile igris-companion.exe with embedded version
+        shell: pwsh
+        env:
+          IGRIS_COMPANION_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Generate SHA-256 verified latest.json manifest
+        shell: pwsh
+        run: |
+          $exePath = "target/x86_64-pc-windows-msvc/release/igris-companion.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Executable not found at $exePath"
+          }
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLower()
+          $ver = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $repo = "${{ github.repository }}"
+          $manifest = [ordered]@{
+            version      = $ver
+            tag          = $tag
+            sha256       = $hash
+            download_url = "https://github.com/$repo/releases/download/$tag/igris-companion.exe"
+            notes        = "Auto-build $tag (${{ github.sha }})"
+          }
+          $jsonText = $manifest | ConvertTo-Json -Depth 4
+          [System.IO.File]::WriteAllText("$PWD/latest.json", $jsonText, [System.Text.UTF8Encoding]::new($false))
+          Get-Content "latest.json"
+
+      - name: Publish GitHub Release (igris-companion.exe + latest.json)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "IGRIS Windows Companion ${{ steps.meta.outputs.tag }}"
+          make_latest: "true"
+          body: |
+            ### IGRIS Windows Companion `${{ steps.meta.outputs.tag }}` (Auto-Update Activo)
+
+            - **Descarga inicial**: baja **`igris-companion.exe`** aquí abajo y ejecútalo en Windows 11.
+            - **Auto-Updater integrado**: mientras lo tengas abierto en la bandeja de Windows, detectará automáticamente cualquier nueva versión subida a GitHub en menos de 60 segundos, verificará su `SHA-256` y se actualizará solo en caliente.
+          files: |
+            target/x86_64-pc-windows-msvc/release/igris-companion.exe
+            latest.json
