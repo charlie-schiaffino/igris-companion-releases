@@ -1608,7 +1608,7 @@
     };
 
     let bannerTimer = null;
-    window.igrisShowUpdateBanner = function (kind, text, autoHideWindow) {
+    window.igrisShowUpdateBanner = function (kind, text, autoHideWindow, durationMs) {
       const b = document.getElementById("updateBanner");
       document.getElementById("updateBannerText").textContent = text;
       b.className = "status-banner" + (kind === "error" ? " error" : "");
@@ -1619,7 +1619,7 @@
         if (autoHideWindow && !activeCapture && !isUploading) {
           postIpc({ cmd: "dismiss" });
         }
-      }, 4200);
+      }, durationMs || 4200);
     };
 
     window.igrisShowIdle = function () {

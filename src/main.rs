@@ -260,6 +260,7 @@ fn main() {
                             "ok",
                             "Buscando nueva versión en GitHub...",
                             false,
+                            BANNER_LONG_MS,
                         );
                         let _ = manual_update_tx.send(());
                     } else if menu_ev.id == item_settings.id() {
@@ -281,8 +282,9 @@ fn main() {
                             show_update_banner(
                                 &webview,
                                 "ok",
-                                &format!("SYNC_OK // VERSION ACTUAL v{ver}"),
+                                &format!("Ya tienes la última versión (v{ver})"),
                                 false,
+                                BANNER_SHORT_MS,
                             );
                         }
                     }
@@ -296,13 +298,14 @@ fn main() {
                         show_update_banner(
                             &webview,
                             "sync",
-                            &format!("PATCH_DETECTED // DESCARGANDO v{new_ver}..."),
+                            &format!("Hay una versión nueva: descargando v{new_ver}..."),
                             false,
+                            BANNER_LONG_MS,
                         );
                     }
                     UpdateNotification::CheckFailed(err) => {
                         if manual {
-                            show_update_banner(&webview, "error", &err, false);
+                            show_update_banner(&webview, "error", &err, false, BANNER_LONG_MS);
                         }
                     }
                     UpdateNotification::RestartingToNewVersion => {
@@ -334,8 +337,9 @@ fn main() {
                                 show_update_banner(
                                     &webview,
                                     "ok",
-                                    &format!("CORE_UPDATED // NODO ACTUALIZADO A v{ver}"),
+                                    &format!("Se actualizó a v{ver}. Ya estás usando la versión nueva."),
                                     current_cfg.is_configured(),
+                                    BANNER_UPDATED_MS,
                                 );
                             }
                         }
@@ -366,7 +370,7 @@ fn main() {
                                     );
                                 }
                                 Err(err) => {
-                                    show_update_banner(&webview, "error", &err, false);
+                                    show_update_banner(&webview, "error", &err, false, BANNER_LONG_MS);
                                 }
                             }
                         }
@@ -516,11 +520,23 @@ fn main() {
     });
 }
 
-fn show_update_banner(webview: &wry::WebView, kind: &str, text: &str, auto_hide_window: bool) {
+/// Muestra el aviso de actualización en la ventana durante `duration_ms`.
+/// Duración de los avisos de actualización: el de "se actualizó" se queda más para que se alcance a leer.
+const BANNER_SHORT_MS: u32 = 4_200;
+const BANNER_LONG_MS: u32 = 8_000;
+const BANNER_UPDATED_MS: u32 = 15_000;
+
+fn show_update_banner(
+    webview: &wry::WebView,
+    kind: &str,
+    text: &str,
+    auto_hide_window: bool,
+    duration_ms: u32,
+) {
     let kind_json = serde_json::to_string(kind).unwrap_or_default();
     let text_json = serde_json::to_string(text).unwrap_or_default();
     let _ = webview.evaluate_script(&format!(
-        "window.igrisShowUpdateBanner && window.igrisShowUpdateBanner({kind_json}, {text_json}, {auto_hide_window});"
+        "window.igrisShowUpdateBanner && window.igrisShowUpdateBanner({kind_json}, {text_json}, {auto_hide_window}, {duration_ms});"
     ));
 }
 
