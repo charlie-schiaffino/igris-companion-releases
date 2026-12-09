@@ -56,6 +56,7 @@ enum IpcCommand {
     Dismiss,
     GrabClipboard,
     CheckUpdate,
+    Logout,
     CopyUrl {
         url: String,
     },
@@ -428,6 +429,16 @@ fn main() {
                                 let _ = done_proxy.send_event(AppEvent::UploadFinished(outcome));
                             });
                         }
+                        IpcCommand::Logout => {
+                            // Borra la sesión guardada y vuelve a la pantalla de inicio de sesión
+                            let updated = current_cfg.signed_out();
+                            let _ = save_config(&updated);
+                            current_cfg = updated.clone();
+                            if let Ok(mut g) = watcher_ctrl.config.write() {
+                                *g = updated;
+                            }
+                            hydrate_ui_config(&webview, &current_cfg, true);
+                        }
                         IpcCommand::SaveConfig {
                             server_url,
                             secret_path,
@@ -520,12 +531,12 @@ fn main() {
     });
 }
 
-/// Muestra el aviso de actualización en la ventana durante `duration_ms`.
 /// Duración de los avisos de actualización: el de "se actualizó" se queda más para que se alcance a leer.
 const BANNER_SHORT_MS: u32 = 4_200;
 const BANNER_LONG_MS: u32 = 8_000;
 const BANNER_UPDATED_MS: u32 = 15_000;
 
+/// Muestra el aviso de actualización en la ventana durante `duration_ms`.
 fn show_update_banner(
     webview: &wry::WebView,
     kind: &str,

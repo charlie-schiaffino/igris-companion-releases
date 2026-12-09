@@ -50,6 +50,16 @@ impl CompanionConfig {
         self.secret_path.trim().trim_matches('/').to_string()
     }
 
+    /// Copia de la configuración sin sesión: borra usuario y contraseña y deja el resto
+    /// (servidor, carpetas vigiladas, interruptores) como estaba.
+    pub fn signed_out(&self) -> Self {
+        Self {
+            username: String::new(),
+            password: String::new(),
+            ..self.clone()
+        }
+    }
+
     /// Basta con usuario y contraseña: la ruta secreta es opcional (la app entra por `/api/auth/app-login`).
     pub fn is_configured(&self) -> bool {
         !self.username.trim().is_empty()
@@ -241,4 +251,28 @@ pub fn discover_watch_dirs(cfg: &CompanionConfig) -> Vec<PathBuf> {
 fn normalize_dir_key(path: &Path) -> String {
     let canonical = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     canonical.to_string_lossy().to_ascii_lowercase()
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+
+    #[test]
+    fn cerrar_sesion_borra_solo_usuario_y_contrasena() {
+        let cfg = CompanionConfig {
+            username: "luz".into(),
+            password: "clave".into(),
+            watch_clipboard: true,
+            extra_watch_dirs: vec!["D:/Capturas".into()],
+            ..CompanionConfig::default()
+        };
+        assert!(cfg.is_configured());
+
+        let out = cfg.signed_out();
+        assert!(!out.is_configured());
+        assert!(out.username.is_empty() && out.password.is_empty());
+        assert_eq!(out.server_url, cfg.server_url);
+        assert!(out.watch_clipboard);
+        assert_eq!(out.extra_watch_dirs, cfg.extra_watch_dirs);
+    }
 }

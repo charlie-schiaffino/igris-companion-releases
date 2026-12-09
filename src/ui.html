@@ -566,6 +566,37 @@
       to { opacity: 1; }
     }
 
+    /* Línea de sesión: con quién está conectada la app y botón para entrar o salir */
+    .session-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(52, 211, 153, 0.15);
+      border-radius: 8px;
+      font-size: 11.5px;
+      color: #8bb5a5;
+      flex-shrink: 0;
+    }
+    .session-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; flex-shrink: 0; }
+    .session-row.on .session-dot { background: #34d399; box-shadow: 0 0 6px #34d399; }
+    .session-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .session-label b { color: #ecfdf5; font-weight: 600; }
+    .session-btn {
+      background: none;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #34d399;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .session-btn:hover { background: rgba(52, 211, 153, 0.1); }
+    .session-btn.confirm { border-color: rgba(248, 113, 113, 0.5); color: #f87171; }
+
     /* Botonera inferior estilo >_ DESBLOQUEAR STUDIO -> */
     .actions-row {
       margin-top: auto;
@@ -1009,6 +1040,12 @@
         </div>
       </div>
 
+      <div class="session-row">
+        <span class="session-dot" id="sessionDot"></span>
+        <span class="session-label" id="sessionLabel">No has iniciado sesión</span>
+        <button class="session-btn" id="btnSession" type="button">Iniciar sesión</button>
+      </div>
+
       <div class="actions-row">
         <button class="btn btn-muted" id="btnGrabClipboard" type="button">
           <svg class="icon-svg" viewBox="0 0 24 24">
@@ -1367,6 +1404,50 @@
       showView(previousNonSettingsView);
     });
 
+    // Sesión: con sesión, el botón pide un segundo clic para confirmar antes de salir.
+    let loggedIn = false;
+    let logoutConfirmTimer = null;
+    function saveButtonLabel() {
+      return loggedIn ? ">_ GUARDAR" : ">_ INICIAR SESIÓN";
+    }
+    function renderSession(username) {
+      loggedIn = Boolean(username);
+      const row = document.querySelector(".session-row");
+      const label = document.getElementById("sessionLabel");
+      const btn = document.getElementById("btnSession");
+      row.classList.toggle("on", loggedIn);
+      label.textContent = "";
+      if (loggedIn) {
+        label.append("Sesión iniciada como ");
+        const b = document.createElement("b");
+        b.textContent = username;
+        label.append(b);
+      } else {
+        label.textContent = "No has iniciado sesión";
+      }
+      btn.textContent = loggedIn ? "Cerrar sesión" : "Iniciar sesión";
+      btn.classList.remove("confirm");
+      document.getElementById("btnSaveSettings").querySelector("span").textContent = saveButtonLabel();
+    }
+    document.getElementById("btnSession").addEventListener("click", () => {
+      const btn = document.getElementById("btnSession");
+      if (!loggedIn) {
+        document.getElementById("settingsFeedback").classList.add("hidden");
+        showView("settings");
+        document.getElementById("cfgUsername").focus();
+        return;
+      }
+      if (!btn.classList.contains("confirm")) {
+        btn.classList.add("confirm");
+        btn.textContent = "¿Seguro? Clic otra vez";
+        clearTimeout(logoutConfirmTimer);
+        logoutConfirmTimer = setTimeout(() => renderSession(document.getElementById("cfgUsername").value), 3500);
+        return;
+      }
+      clearTimeout(logoutConfirmTimer);
+      postIpc({ cmd: "logout" });
+    });
+
     document.getElementById("optimizeRow").addEventListener("click", () => {
       if (isUploading) return;
       optimizeToggle = !optimizeToggle;
@@ -1466,6 +1547,7 @@
       document.getElementById("cfgSecretPath").value = cfg.secret_path || "";
       document.getElementById("cfgUsername").value = cfg.username || "";
       document.getElementById("cfgPassword").value = cfg.password || "";
+      renderSession(cfg.username && cfg.password ? cfg.username.trim() : "");
 
       cfgState.watch_clipboard = Boolean(cfg.watch_clipboard);
       cfgState.optimize_videos = Boolean(cfg.optimize_videos);
@@ -1602,7 +1684,7 @@
     window.igrisSettingsResult = function (ok, message) {
       const btn = document.getElementById("btnSaveSettings");
       btn.disabled = false;
-      btn.querySelector("span").textContent = ">_ VINCULAR NODO";
+      btn.querySelector("span").textContent = saveButtonLabel();
 
       const fb = document.getElementById("settingsFeedback");
       document.getElementById("settingsFeedbackText").textContent = message;
