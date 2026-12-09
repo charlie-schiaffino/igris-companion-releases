@@ -133,6 +133,7 @@ fn main() {
         just_updated_to.is_some() || !launched_in_background || !initial_config.is_configured();
     let window = WindowBuilder::new()
         .with_title("IGRIS Companion")
+        .with_window_icon(build_igris_window_icon())
         .with_inner_size(LogicalSize::new(WINDOW_WIDTH, WINDOW_HEIGHT))
         .with_resizable(false)
         .with_decorations(false)
@@ -708,15 +709,26 @@ fn parse_byte_range(header_val: &str, total_len: u64) -> Option<(u64, u64)> {
 }
 
 fn build_igris_tray_icon() -> Icon {
-    let size: u32 = 32;
+    Icon::from_rgba(igris_icon_rgba(32), 32, 32).expect("Icono RGBA válido")
+}
+
+/// Icono de la ventana (barra de tareas y Alt+Tab): el mismo emblema, más grande para que se vea nítido.
+fn build_igris_window_icon() -> Option<tao::window::Icon> {
+    tao::window::Icon::from_rgba(igris_icon_rgba(64), 64, 64).ok()
+}
+
+/// Dibuja el emblema IGRIS (círculo oscuro, aro verde a morado y centro verde) en RGBA.
+/// Las medidas están pensadas para 32 px y se escalan al tamaño pedido.
+fn igris_icon_rgba(size: u32) -> Vec<u8> {
     let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let center = 15.5_f32;
+    let scale = size as f32 / 32.0;
+    let center = (size as f32 - 1.0) / 2.0;
 
     for y in 0..size {
         for x in 0..size {
             let dx = x as f32 - center;
             let dy = y as f32 - center;
-            let dist = (dx * dx + dy * dy).sqrt();
+            let dist = (dx * dx + dy * dy).sqrt() / scale;
             let idx = ((y * size + x) * 4) as usize;
 
             if dist <= 14.2 {
@@ -726,7 +738,7 @@ fn build_igris_tray_icon() -> Icon {
                 rgba[idx + 3] = 255;
 
                 if (10.6..=13.5).contains(&dist) {
-                    let mix = ((x as f32) / 31.0).clamp(0.0, 1.0);
+                    let mix = ((x as f32) / (size as f32 - 1.0)).clamp(0.0, 1.0);
                     rgba[idx] = (16.0 * (1.0 - mix) + 99.0 * mix) as u8;
                     rgba[idx + 1] = (185.0 * (1.0 - mix) + 102.0 * mix) as u8;
                     rgba[idx + 2] = (129.0 * (1.0 - mix) + 241.0 * mix) as u8;
@@ -741,5 +753,40 @@ fn build_igris_tray_icon() -> Icon {
         }
     }
 
-    Icon::from_rgba(rgba, size, size).expect("Icono RGBA válido")
+    rgba
+}
+
+#[cfg(test)]
+mod icon_tests {
+    use super::igris_icon_rgba;
+
+    fn px(rgba: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * size + x) * 4) as usize;
+        [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+    }
+
+    #[test]
+    fn emblema_tiene_centro_verde_fondo_oscuro_y_esquinas_transparentes() {
+        for size in [32u32, 64] {
+            let rgba = igris_icon_rgba(size);
+            assert_eq!(rgba.len(), (size * size * 4) as usize);
+            let c = size / 2;
+            assert_eq!(px(&rgba, size, c, c), [16, 215, 150, 255], "centro a {size}px");
+            assert_eq!(px(&rgba, size, 0, 0)[3], 0, "esquina transparente a {size}px");
+            // Entre el centro y el aro queda el fondo oscuro.
+            let dark = c + (8 * size / 32);
+            assert_eq!(px(&rgba, size, dark, c), [10, 15, 24, 255], "fondo a {size}px");
+        }
+    }
+
+    #[test]
+    fn el_aro_va_de_verde_a_morado() {
+        let size = 64;
+        let rgba = igris_icon_rgba(size);
+        let c = size / 2;
+        let left = px(&rgba, size, c - 24, c);
+        let right = px(&rgba, size, c + 24, c);
+        assert!(left[1] > left[2], "lado izquierdo verdoso: {left:?}");
+        assert!(right[2] > right[1], "lado derecho morado: {right:?}");
+    }
 }
