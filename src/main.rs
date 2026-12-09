@@ -63,6 +63,8 @@ enum IpcCommand {
         title: String,
         password: String,
         optimize_video: bool,
+        #[serde(default)]
+        transcribe_video: bool,
     },
     SaveConfig {
         server_url: String,
@@ -71,6 +73,8 @@ enum IpcCommand {
         password: String,
         watch_clipboard: bool,
         optimize_videos: bool,
+        #[serde(default)]
+        transcribe_videos: bool,
         start_with_windows: bool,
     },
 }
@@ -321,6 +325,7 @@ fn main() {
                                         &webview,
                                         &item,
                                         current_cfg.optimize_videos,
+                                        current_cfg.transcribe_videos,
                                     );
                                 }
                             }
@@ -374,6 +379,7 @@ fn main() {
                             title,
                             password,
                             optimize_video,
+                            transcribe_video,
                         } => {
                             if !current_cfg.is_configured() {
                                 hydrate_ui_config(&webview, &current_cfg, true);
@@ -397,6 +403,7 @@ fn main() {
                                 title,
                                 password,
                                 optimize_video,
+                                transcribe_video,
                             };
                             let progress_proxy = loop_proxy.clone();
                             let done_proxy = loop_proxy.clone();
@@ -423,6 +430,7 @@ fn main() {
                             password,
                             watch_clipboard,
                             optimize_videos,
+                            transcribe_videos,
                             start_with_windows,
                         } => {
                             let mut updated = current_cfg.clone();
@@ -432,6 +440,7 @@ fn main() {
                             updated.password = password;
                             updated.watch_clipboard = watch_clipboard;
                             updated.optimize_videos = optimize_videos;
+                            updated.transcribe_videos = transcribe_videos;
                             updated.start_with_windows = start_with_windows;
 
                             let test_proxy = loop_proxy.clone();
@@ -524,15 +533,20 @@ fn present_capture(
     if let Ok(mut g) = active_capture.lock() {
         *g = Some(item.clone());
     }
-    send_capture_to_js(webview, &item, cfg.optimize_videos);
+    send_capture_to_js(webview, &item, cfg.optimize_videos, cfg.transcribe_videos);
     show_popup_window(window);
 }
 
-fn send_capture_to_js(webview: &wry::WebView, item: &CaptureItem, default_optimize: bool) {
+fn send_capture_to_js(
+    webview: &wry::WebView,
+    item: &CaptureItem,
+    default_optimize: bool,
+    default_transcribe: bool,
+) {
     if let Ok(item_json) = serde_json::to_string(item) {
         let _ = webview.evaluate_script(&format!(
-            "window.igrisShowCapture && window.igrisShowCapture({}, {});",
-            item_json, default_optimize
+            "window.igrisShowCapture && window.igrisShowCapture({}, {}, {});",
+            item_json, default_optimize, default_transcribe
         ));
     }
 }

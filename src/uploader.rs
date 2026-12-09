@@ -15,6 +15,8 @@ pub struct UploadOptions {
     pub title: String,
     pub password: String,
     pub optimize_video: bool,
+    #[serde(default)]
+    pub transcribe_video: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -252,6 +254,7 @@ where
             "optimize": opts.optimize_video,
             "optimize_profile": if opts.optimize_video { Some("screen") } else { None },
             "optimize_codec": if opts.optimize_video { Some("h264") } else { None },
+            "transcribe": opts.transcribe_video,
         }))
         .send()
         .map_err(|e| format!("No se pudo iniciar subida por bloques: {e}"))?;

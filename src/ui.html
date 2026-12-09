@@ -880,14 +880,28 @@
           </div>
         </div>
 
-        <div class="cyber-toggle hidden" id="optimizeRow">
-          <div class="toggle-left">
-            <svg class="icon-svg" viewBox="0 0 24 24">
-              <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
-            </svg>
-            <span>FFmpeg Stream Optimizer (H.264 / Sin pérdida visual)</span>
+        <div class="grid-2 hidden" id="videoOptionsGrid">
+          <div class="cyber-toggle" id="optimizeRow" style="padding:6px 8px;">
+            <div class="toggle-left" style="font-size:10.5px;gap:5px;">
+              <svg class="icon-svg" viewBox="0 0 24 24">
+                <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+              </svg>
+              <span>FFmpeg H.264</span>
+            </div>
+            <div class="cyber-switch on" id="optimizeSwitch"></div>
           </div>
-          <div class="cyber-switch on" id="optimizeSwitch"></div>
+
+          <div class="cyber-toggle" id="transcribeRow" style="padding:6px 8px;">
+            <div class="toggle-left" style="font-size:10.5px;gap:5px;">
+              <svg class="icon-svg" viewBox="0 0 24 24">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+              <span>Claude IA</span>
+            </div>
+            <div class="cyber-switch" id="transcribeSwitch"></div>
+          </div>
         </div>
       </div>
 
@@ -1084,14 +1098,28 @@
         <div class="cyber-switch on" id="cfgClipboardSwitch"></div>
       </div>
 
-      <div class="cyber-toggle" id="cfgOptimizeRow">
-        <div class="toggle-left">
-          <svg class="icon-svg" viewBox="0 0 24 24">
-            <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
-          </svg>
-          <span>Optimizar videos con FFmpeg al subir</span>
+      <div class="grid-2">
+        <div class="cyber-toggle" id="cfgOptimizeRow" style="padding:6px 8px;">
+          <div class="toggle-left" style="font-size:10.5px;gap:5px;">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+            </svg>
+            <span>FFmpeg auto</span>
+          </div>
+          <div class="cyber-switch on" id="cfgOptimizeSwitch"></div>
         </div>
-        <div class="cyber-switch on" id="cfgOptimizeSwitch"></div>
+
+        <div class="cyber-toggle" id="cfgTranscribeRow" style="padding:6px 8px;">
+          <div class="toggle-left" style="font-size:10.5px;gap:5px;">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+            <span>Claude IA auto</span>
+          </div>
+          <div class="cyber-switch" id="cfgTranscribeSwitch"></div>
+        </div>
       </div>
 
       <div class="cyber-toggle" id="cfgAutostartRow">
@@ -1225,9 +1253,11 @@
     let activeCapture = null;
     let isUploading = false;
     let optimizeToggle = true;
+    let transcribeToggle = false;
     let cfgState = {
       watch_clipboard: true,
       optimize_videos: true,
+      transcribe_videos: false,
       start_with_windows: true,
     };
     let autoCloseTimer = null;
@@ -1334,6 +1364,12 @@
       setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
     });
 
+    document.getElementById("transcribeRow").addEventListener("click", () => {
+      if (isUploading) return;
+      transcribeToggle = !transcribeToggle;
+      setSwitch(document.getElementById("transcribeSwitch"), transcribeToggle);
+    });
+
     document.getElementById("cfgClipboardRow").addEventListener("click", () => {
       cfgState.watch_clipboard = !cfgState.watch_clipboard;
       setSwitch(document.getElementById("cfgClipboardSwitch"), cfgState.watch_clipboard);
@@ -1342,6 +1378,11 @@
     document.getElementById("cfgOptimizeRow").addEventListener("click", () => {
       cfgState.optimize_videos = !cfgState.optimize_videos;
       setSwitch(document.getElementById("cfgOptimizeSwitch"), cfgState.optimize_videos);
+    });
+
+    document.getElementById("cfgTranscribeRow").addEventListener("click", () => {
+      cfgState.transcribe_videos = !cfgState.transcribe_videos;
+      setSwitch(document.getElementById("cfgTranscribeSwitch"), cfgState.transcribe_videos);
     });
 
     document.getElementById("cfgAutostartRow").addEventListener("click", () => {
@@ -1361,6 +1402,7 @@
         title: document.getElementById("inputTitle").value || "",
         password: document.getElementById("inputPassword").value || "",
         optimize_video: Boolean(optimizeToggle),
+        transcribe_video: Boolean(transcribeToggle),
       });
     });
 
@@ -1393,6 +1435,7 @@
         password: document.getElementById("cfgPassword").value || "",
         watch_clipboard: cfgState.watch_clipboard,
         optimize_videos: cfgState.optimize_videos,
+        transcribe_videos: cfgState.transcribe_videos,
         start_with_windows: cfgState.start_with_windows,
       });
     });
@@ -1417,13 +1460,17 @@
 
       cfgState.watch_clipboard = Boolean(cfg.watch_clipboard);
       cfgState.optimize_videos = Boolean(cfg.optimize_videos);
+      cfgState.transcribe_videos = Boolean(cfg.transcribe_videos);
       cfgState.start_with_windows = Boolean(cfg.start_with_windows);
       optimizeToggle = Boolean(cfg.optimize_videos);
+      transcribeToggle = Boolean(cfg.transcribe_videos);
 
       setSwitch(document.getElementById("cfgClipboardSwitch"), cfgState.watch_clipboard);
       setSwitch(document.getElementById("cfgOptimizeSwitch"), cfgState.optimize_videos);
+      setSwitch(document.getElementById("cfgTranscribeSwitch"), cfgState.transcribe_videos);
       setSwitch(document.getElementById("cfgAutostartSwitch"), cfgState.start_with_windows);
       setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
+      setSwitch(document.getElementById("transcribeSwitch"), transcribeToggle);
 
       const count = Array.isArray(watchedDirs) ? watchedDirs.length : 0;
       document.getElementById("watchedCountBadge").textContent =
@@ -1436,11 +1483,13 @@
       }
     };
 
-    window.igrisShowCapture = function (item, defaultOptimize) {
+    window.igrisShowCapture = function (item, defaultOptimize, defaultTranscribe) {
       activeCapture = item;
       isUploading = false;
       optimizeToggle = Boolean(defaultOptimize);
+      transcribeToggle = Boolean(defaultTranscribe);
       setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
+      setSwitch(document.getElementById("transcribeSwitch"), transcribeToggle);
 
       document.getElementById("inputTitle").value = "";
       document.getElementById("inputPassword").value = "";
@@ -1458,7 +1507,7 @@
       const vid = document.getElementById("previewVideo");
       const kindPill = document.getElementById("kindPill");
       const metaPill = document.getElementById("metaPill");
-      const optRow = document.getElementById("optimizeRow");
+      const optGrid = document.getElementById("videoOptionsGrid");
 
       const mediaUrl = "/media?seq=" + item.seq + "&t=" + Date.now();
       if (item.kind === "video") {
@@ -1468,7 +1517,7 @@
         vid.classList.remove("hidden");
         kindPill.textContent = "STREAM // VIDEO";
         metaPill.textContent = humanSize(item.size_bytes);
-        optRow.classList.remove("hidden");
+        optGrid.classList.remove("hidden");
       } else {
         vid.pause();
         vid.removeAttribute("src");
@@ -1478,7 +1527,7 @@
         kindPill.textContent = "CAPTURE // RAW";
         const dims = item.width && item.height ? item.width + "x" + item.height + " · " : "";
         metaPill.textContent = dims + humanSize(item.size_bytes);
-        optRow.classList.add("hidden");
+        optGrid.classList.add("hidden");
       }
 
       document.getElementById("sourceLabel").textContent =

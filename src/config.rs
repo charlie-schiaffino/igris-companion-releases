@@ -10,6 +10,8 @@ pub struct CompanionConfig {
     pub username: String,
     pub password: String,
     pub optimize_videos: bool,
+    #[serde(default)]
+    pub transcribe_videos: bool,
     pub watch_clipboard: bool,
     pub start_with_windows: bool,
     #[serde(default)]
@@ -24,6 +26,7 @@ impl Default for CompanionConfig {
             username: String::new(),
             password: String::new(),
             optimize_videos: true,
+            transcribe_videos: false,
             watch_clipboard: true,
             start_with_windows: true,
             extra_watch_dirs: Vec::new(),
