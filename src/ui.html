@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IGRIS Companion</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --card: #0c1018;
+      --surface: #121723;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(16, 185, 129, 0.35);
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --emerald: #10b981;
+      --indigo: #6366f1;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    input {
+      user-select: text;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif;
+      font-size: 13px;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 46%),
+                  radial-gradient(circle at bottom left, rgba(99, 102, 241, 0.09), transparent 50%),
+                  var(--bg);
+    }
+
+    /* Barra superior arrastrable */
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(12, 16, 24, 0.85);
+      cursor: grab;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .orb {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: #fff;
+    }
+
+    .brand-tag {
+      font-family: Consolas, "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      color: #6ee7b7;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 13px;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .content {
+      flex: 1;
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .content::-webkit-scrollbar {
+      width: 5px;
+    }
+    .content::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Vista de Captura */
+    .preview-box {
+      position: relative;
+      width: 100%;
+      height: 162px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #030407;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-box img,
+    .preview-box video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .badge-overlay {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: flex;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .pill {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(7, 9, 14, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #e4e4e7;
+      backdrop-filter: blur(8px);
+    }
+
+    .pill.video {
+      border-color: rgba(99, 102, 241, 0.45);
+      color: #c7d2fe;
+    }
+
+    .pill.shot {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+    }
+
+    .capture-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .capture-question {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .capture-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: Consolas, monospace;
+    }
+
+    .inputs-row {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 7px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: rgba(16, 185, 129, 0.55);
+    }
+
+    .toggle-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+
+    .toggle-bar:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #e4e4e7;
+    }
+
+    .switch {
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      position: relative;
+      transition: background 0.18s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s ease;
+    }
+
+    .switch.on {
+      background: var(--emerald);
+    }
+
+    .switch.on::after {
+      transform: translateX(14px);
+    }
+
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(99, 102, 241, 0.08);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+    }
+
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #d4d4d8;
+      font-family: Consolas, monospace;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--indigo), var(--emerald));
+      transition: width 0.2s ease;
+    }
+
+    .alert {
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+
+    .alert.error {
+      background: rgba(239, 68, 68, 0.13);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .alert.ok {
+      background: rgba(16, 185, 129, 0.13);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+
+    .btn-row {
+      margin-top: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      flex: 1.65;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03130d;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.11);
+      color: #d4d4d8;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    /* Vista Idle / Esperando Win+Shift+S */
+    .idle-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .kbd {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    /* Vista Éxito */
+    .success-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 11px;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.07);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+
+    .url-box {
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #06080d;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #6ee7b7;
+      word-break: break-all;
+      user-select: text;
+    }
+
+    .dirs-list {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      color: #9ca3af;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 6px 8px;
+      max-height: 62px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="titlebar" id="titlebar">
+      <div class="brand">
+        <span class="orb"></span>
+        <span class="brand-name">IGRIS</span>
+        <span class="brand-tag" id="headerBadge">v1.0.0</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="btnCheckUpdateTop" title="Buscar actualización">↻</button>
+        <button class="icon-btn" id="btnToggleSettings" title="Configuración">⚙</button>
+        <button class="icon-btn" id="btnHide" title="Ocultar en bandeja (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div class="alert ok hidden" id="updateBanner" style="margin:8px 14px 0;font-weight:600;"></div>
+
+    <!-- VISTA 1: CAPTURA DETECTADA -->
+    <div class="content" id="viewCapture">
+      <div class="preview-box">
+        <img id="previewImg" class="hidden" alt="Vista previa" />
+        <video id="previewVideo" class="hidden" muted autoplay loop playsinline controls></video>
+        <div class="badge-overlay">
+          <span class="pill shot" id="kindPill">CAPTURA</span>
+          <span class="pill" id="metaPill">1.2 MB</span>
+        </div>
+      </div>
+
+      <div class="capture-header">
+        <div>
+          <div class="capture-question">¿Subir esta captura a IGRIS?</div>
+          <div class="capture-sub" id="sourceLabel">Win+Shift+S · Recién capturado</div>
+        </div>
+      </div>
+
+      <div class="inputs-row">
+        <div class="field">
+          <input class="input" id="inputTitle" type="text" placeholder="Título opcional..." />
+        </div>
+        <div class="field">
+          <input class="input" id="inputPassword" type="password" placeholder="Clave opcional..." />
+        </div>
+      </div>
+
+      <div class="toggle-bar hidden" id="optimizeRow">
+        <div class="toggle-label">
+          <span>⚡</span>
+          <span>Optimizar peso del video (FFmpeg)</span>
+        </div>
+        <div class="switch on" id="optimizeSwitch"></div>
+      </div>
+
+      <div class="progress-wrap hidden" id="progressWrap">
+        <div class="progress-top">
+          <span id="progressLabel">Subiendo...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="alert error hidden" id="captureError"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btnDismiss" type="button">Ignorar</button>
+        <button class="btn btn-primary" id="btnUpload" type="button">Subir y copiar link</button>
+      </div>
+    </div>
+
+    <!-- VISTA 2: ÉXITO / LINK COPIADO -->
+    <div class="content hidden" id="viewSuccess">
+      <div class="success-box">
+        <div style="font-size:14px;font-weight:700;color:#fff;">
+          ✅ ¡Subido! Link copiado al portapapeles
+        </div>
+        <div style="font-size:11.5px;color:#a1a1aa;">
+          Ya puedes pegarlo directo con <span class="kbd">Ctrl + V</span> en Discord o WhatsApp:
+        </div>
+        <div class="url-box" id="resultUrl">https://igris.app/v/...</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btnCopyAgain" type="button">Copiar link</button>
+        <button class="btn btn-primary" id="btnDoneClose" type="button">Listo</button>
+      </div>
+    </div>
+
+    <!-- VISTA 3: ESPERANDO CAPTURA (IDLE) -->
+    <div class="content hidden" id="viewIdle">
+      <div class="idle-card">
+        <div style="font-size:15px;font-weight:700;color:#fff;">
+          IGRIS activo en segundo plano
+        </div>
+        <div style="font-size:12px;color:#a1a1aa;line-height:1.5;">
+          Saca una captura o graba un video con <span class="kbd">Win + Shift + S</span>.<br/>
+          Esta ventanita aparecerá automáticamente abajo a la derecha para preguntarte si quieres subirlo.
+        </div>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button class="btn btn-ghost" id="btnGrabClipboard" type="button">Subir portapapeles actual</button>
+          <button class="btn btn-primary" id="btnMinimizeTray" type="button">Dejar en bandeja</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 4: CONFIGURACIÓN -->
+    <div class="content hidden" id="viewSettings">
+      <div style="font-size:13.5px;font-weight:700;color:#fff;">
+        Conexión con tu bóveda IGRIS
+      </div>
+
+      <div class="inputs-row">
+        <div class="field">
+          <label>Dominio IGRIS</label>
+          <input class="input" id="cfgServerUrl" type="text" placeholder="https://igris.app" />
+        </div>
+        <div class="field">
+          <label>Ruta secreta</label>
+          <input class="input" id="cfgSecretPath" type="text" placeholder="Ruta secreta..." />
+        </div>
+      </div>
+
+      <div class="inputs-row">
+        <div class="field">
+          <label>Usuario</label>
+          <input class="input" id="cfgUsername" type="text" placeholder="Tu usuario..." />
+        </div>
+        <div class="field">
+          <label>Contraseña</label>
+          <input class="input" id="cfgPassword" type="password" placeholder="Tu contraseña..." />
+        </div>
+      </div>
+
+      <div class="toggle-bar" id="cfgClipboardRow">
+        <div class="toggle-label">📋 Detectar recortes del portapapeles (Win+Shift+S)</div>
+        <div class="switch on" id="cfgClipboardSwitch"></div>
+      </div>
+
+      <div class="toggle-bar" id="cfgOptimizeRow">
+        <div class="toggle-label">⚡ Optimizar videos por defecto al subir</div>
+        <div class="switch on" id="cfgOptimizeSwitch"></div>
+      </div>
+
+      <div class="toggle-bar" id="cfgAutostartRow">
+        <div class="toggle-label">🚀 Iniciar automáticamente con Windows</div>
+        <div class="switch on" id="cfgAutostartSwitch"></div>
+      </div>
+
+      <div class="field">
+        <label>Carpetas Win+Shift+S detectadas automáticamente</label>
+        <div class="dirs-list" id="watchedDirsBox">Detectando carpetas...</div>
+      </div>
+
+      <div class="alert hidden" id="settingsFeedback"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btnCancelSettings" type="button">Volver</button>
+        <button class="btn btn-primary" id="btnSaveSettings" type="button">Guardar y probar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function postIpc(payload) {
+      if (window.ipc && window.ipc.postMessage) {
+        window.ipc.postMessage(JSON.stringify(payload));
+      }
+    }
+
+    const views = {
+      capture: document.getElementById("viewCapture"),
+      success: document.getElementById("viewSuccess"),
+      idle: document.getElementById("viewIdle"),
+      settings: document.getElementById("viewSettings"),
+    };
+
+    let currentView = "idle";
+    let previousNonSettingsView = "idle";
+    let activeCapture = null;
+    let isUploading = false;
+    let optimizeToggle = true;
+    let cfgState = {
+      watch_clipboard: true,
+      optimize_videos: true,
+      start_with_windows: true,
+    };
+    let autoCloseTimer = null;
+
+    function clearAutoClose() {
+      if (autoCloseTimer) {
+        clearTimeout(autoCloseTimer);
+        autoCloseTimer = null;
+      }
+    }
+
+    function showView(name) {
+      clearAutoClose();
+      if (name !== "settings") {
+        previousNonSettingsView = name;
+      }
+      currentView = name;
+      Object.entries(views).forEach(([k, el]) => {
+        el.classList.toggle("hidden", k !== name);
+      });
+    }
+
+    function humanSize(bytes) {
+      if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + " GB";
+      if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
+      if (bytes >= 1024) return Math.round(bytes / 1024) + " KB";
+      return bytes + " B";
+    }
+
+    function setSwitch(el, on) {
+      el.classList.toggle("on", Boolean(on));
+    }
+
+    // Arrastrar ventana desde la barra superior
+    document.getElementById("titlebar").addEventListener("mousedown", (e) => {
+      if (e.target.closest("button")) return;
+      postIpc({ cmd: "drag" });
+    });
+
+    document.getElementById("btnHide").addEventListener("click", () => {
+      postIpc({ cmd: "dismiss" });
+    });
+
+    document.getElementById("btnMinimizeTray").addEventListener("click", () => {
+      postIpc({ cmd: "dismiss" });
+    });
+
+    document.getElementById("btnGrabClipboard").addEventListener("click", () => {
+      postIpc({ cmd: "grab_clipboard" });
+    });
+
+    document.getElementById("btnToggleSettings").addEventListener("click", () => {
+      if (currentView === "settings") {
+        showView(previousNonSettingsView);
+      } else {
+        document.getElementById("settingsFeedback").classList.add("hidden");
+        showView("settings");
+      }
+    });
+
+    document.getElementById("btnCancelSettings").addEventListener("click", () => {
+      showView(previousNonSettingsView);
+    });
+
+    document.getElementById("optimizeRow").addEventListener("click", () => {
+      if (isUploading) return;
+      optimizeToggle = !optimizeToggle;
+      setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
+    });
+
+    document.getElementById("cfgClipboardRow").addEventListener("click", () => {
+      cfgState.watch_clipboard = !cfgState.watch_clipboard;
+      setSwitch(document.getElementById("cfgClipboardSwitch"), cfgState.watch_clipboard);
+    });
+
+    document.getElementById("cfgOptimizeRow").addEventListener("click", () => {
+      cfgState.optimize_videos = !cfgState.optimize_videos;
+      setSwitch(document.getElementById("cfgOptimizeSwitch"), cfgState.optimize_videos);
+    });
+
+    document.getElementById("cfgAutostartRow").addEventListener("click", () => {
+      cfgState.start_with_windows = !cfgState.start_with_windows;
+      setSwitch(document.getElementById("cfgAutostartSwitch"), cfgState.start_with_windows);
+    });
+
+    document.getElementById("btnDismiss").addEventListener("click", () => {
+      postIpc({ cmd: "dismiss" });
+    });
+
+    document.getElementById("btnUpload").addEventListener("click", () => {
+      if (isUploading || !activeCapture) return;
+      document.getElementById("captureError").classList.add("hidden");
+      postIpc({
+        cmd: "upload",
+        title: document.getElementById("inputTitle").value || "",
+        password: document.getElementById("inputPassword").value || "",
+        optimize_video: Boolean(optimizeToggle),
+      });
+    });
+
+    document.getElementById("btnCopyAgain").addEventListener("click", () => {
+      const url = document.getElementById("resultUrl").textContent || "";
+      if (url) postIpc({ cmd: "copy_url", url });
+    });
+
+    document.getElementById("btnDoneClose").addEventListener("click", () => {
+      postIpc({ cmd: "dismiss" });
+    });
+
+    document.getElementById("btnCheckUpdateTop").addEventListener("click", () => {
+      window.igrisShowUpdateBanner("ok", "Buscando nueva versión en GitHub...", false);
+      postIpc({ cmd: "check_update" });
+    });
+
+    document.getElementById("btnSaveSettings").addEventListener("click", () => {
+      const btn = document.getElementById("btnSaveSettings");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+      const fb = document.getElementById("settingsFeedback");
+      fb.classList.add("hidden");
+
+      postIpc({
+        cmd: "save_config",
+        server_url: document.getElementById("cfgServerUrl").value || "https://igris.app",
+        secret_path: document.getElementById("cfgSecretPath").value || "",
+        username: document.getElementById("cfgUsername").value || "",
+        password: document.getElementById("cfgPassword").value || "",
+        watch_clipboard: cfgState.watch_clipboard,
+        optimize_videos: cfgState.optimize_videos,
+        start_with_windows: cfgState.start_with_windows,
+      });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        postIpc({ cmd: "dismiss" });
+      } else if (e.key === "Enter" && currentView === "capture" && !isUploading) {
+        document.getElementById("btnUpload").click();
+      }
+    });
+
+    // API expuesta a Rust vía evaluate_script
+    window.igrisHydrateConfig = function (cfg, watchedDirs, openSettings, versionLabel) {
+      if (versionLabel) {
+        document.getElementById("headerBadge").textContent = "v" + versionLabel;
+      }
+      document.getElementById("cfgServerUrl").value = cfg.server_url || "https://igris.app";
+      document.getElementById("cfgSecretPath").value = cfg.secret_path || "";
+      document.getElementById("cfgUsername").value = cfg.username || "";
+      document.getElementById("cfgPassword").value = cfg.password || "";
+
+      cfgState.watch_clipboard = Boolean(cfg.watch_clipboard);
+      cfgState.optimize_videos = Boolean(cfg.optimize_videos);
+      cfgState.start_with_windows = Boolean(cfg.start_with_windows);
+      optimizeToggle = Boolean(cfg.optimize_videos);
+
+      setSwitch(document.getElementById("cfgClipboardSwitch"), cfgState.watch_clipboard);
+      setSwitch(document.getElementById("cfgOptimizeSwitch"), cfgState.optimize_videos);
+      setSwitch(document.getElementById("cfgAutostartSwitch"), cfgState.start_with_windows);
+      setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
+
+      const box = document.getElementById("watchedDirsBox");
+      if (watchedDirs && watchedDirs.length > 0) {
+        box.textContent = watchedDirs.join("\n");
+      } else {
+        box.textContent = "Portapapeles activo (carpetas Screenshots / Screen Recordings se detectarán al crear capturas)";
+      }
+
+      if (openSettings) {
+        showView("settings");
+      } else if (!activeCapture) {
+        showView("idle");
+      }
+    };
+
+    window.igrisShowCapture = function (item, defaultOptimize) {
+      activeCapture = item;
+      isUploading = false;
+      optimizeToggle = Boolean(defaultOptimize);
+      setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
+
+      document.getElementById("inputTitle").value = "";
+      document.getElementById("inputPassword").value = "";
+      document.getElementById("captureError").classList.add("hidden");
+      document.getElementById("progressWrap").classList.add("hidden");
+      document.getElementById("btnUpload").disabled = false;
+      document.getElementById("btnUpload").textContent = "Subir y copiar link";
+      document.getElementById("btnDismiss").textContent = "Ignorar";
+
+      const img = document.getElementById("previewImg");
+      const vid = document.getElementById("previewVideo");
+      const kindPill = document.getElementById("kindPill");
+      const metaPill = document.getElementById("metaPill");
+      const optRow = document.getElementById("optimizeRow");
+
+      const mediaUrl = "/media?seq=" + item.seq + "&t=" + Date.now();
+      if (item.kind === "video") {
+        img.classList.add("hidden");
+        img.removeAttribute("src");
+        vid.src = mediaUrl;
+        vid.classList.remove("hidden");
+        kindPill.textContent = "VIDEO";
+        kindPill.className = "pill video";
+        metaPill.textContent = humanSize(item.size_bytes);
+        optRow.classList.remove("hidden");
+      } else {
+        vid.pause();
+        vid.removeAttribute("src");
+        vid.classList.add("hidden");
+        img.src = mediaUrl;
+        img.classList.remove("hidden");
+        kindPill.textContent = "CAPTURA";
+        kindPill.className = "pill shot";
+        const dims = item.width && item.height ? item.width + "×" + item.height + " · " : "";
+        metaPill.textContent = dims + humanSize(item.size_bytes);
+        optRow.classList.add("hidden");
+      }
+
+      document.getElementById("sourceLabel").textContent =
+        item.source_label + " · " + item.filename;
+
+      showView("capture");
+    };
+
+    window.igrisUploadProgress = function (pct, label) {
+      isUploading = true;
+      document.getElementById("btnUpload").disabled = true;
+      document.getElementById("btnUpload").textContent = "Subiendo...";
+      document.getElementById("btnDismiss").textContent = "Cancelar";
+      const wrap = document.getElementById("progressWrap");
+      wrap.classList.remove("hidden");
+      document.getElementById("progressLabel").textContent = label;
+      document.getElementById("progressPct").textContent = pct + "%";
+      document.getElementById("progressFill").style.width = pct + "%";
+    };
+
+    window.igrisUploadError = function (msg) {
+      isUploading = false;
+      document.getElementById("btnUpload").disabled = false;
+      document.getElementById("btnUpload").textContent = "Reintentar subida";
+      document.getElementById("btnDismiss").textContent = "Ignorar";
+      const err = document.getElementById("captureError");
+      err.textContent = msg;
+      err.classList.remove("hidden");
+    };
+
+    window.igrisUploadSuccess = function (shareUrl) {
+      isUploading = false;
+      activeCapture = null;
+      const vid = document.getElementById("previewVideo");
+      vid.pause();
+      document.getElementById("resultUrl").textContent = shareUrl;
+      showView("success");
+      autoCloseTimer = setTimeout(() => {
+        postIpc({ cmd: "dismiss" });
+      }, 4500);
+    };
+
+    window.igrisSettingsResult = function (ok, message) {
+      const btn = document.getElementById("btnSaveSettings");
+      btn.disabled = false;
+      btn.textContent = "Guardar y probar";
+      const fb = document.getElementById("settingsFeedback");
+      fb.textContent = message;
+      fb.className = "alert " + (ok ? "ok" : "error");
+      fb.classList.remove("hidden");
+      if (ok && activeCapture) {
+        setTimeout(() => showView("capture"), 900);
+      }
+    };
+
+    let bannerTimer = null;
+    window.igrisShowUpdateBanner = function (kind, text, autoHideWindow) {
+      const b = document.getElementById("updateBanner");
+      b.textContent = text;
+      b.className = "alert " + (kind === "error" ? "error" : "ok");
+      b.classList.remove("hidden");
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => {
+        b.classList.add("hidden");
+        if (autoHideWindow && !activeCapture && !isUploading) {
+          postIpc({ cmd: "dismiss" });
+        }
+      }, 4200);
+    };
+
+    window.igrisShowIdle = function () {
+      if (!isUploading) {
+        showView("idle");
+      }
+    };
+
+    postIpc({ cmd: "ready" });
+  </script>
+</body>
+</html>

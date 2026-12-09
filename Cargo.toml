@@ -1,0 +1,21 @@
+[package]
+name = "igris-companion"
+version = "1.0.0"
+edition = "2021"
+description = "IGRIS Windows Companion — Capturas y grabaciones Win+Shift+S con auto-updater"
+
+[dependencies]
+arboard = "3.4"
+dirs = "5.0"
+http = "1.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "cookies", "json", "multipart", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tao = "0.30"
+tray-icon = "0.19"
+wry = "0.47"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.52"
