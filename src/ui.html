@@ -3,19 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IGRIS Companion</title>
+  <title>IGRIS // CAPTURE-NODE</title>
   <style>
     :root {
-      --bg: #07090e;
-      --card: #0c1018;
-      --surface: #121723;
-      --border: rgba(255, 255, 255, 0.11);
-      --border-strong: rgba(16, 185, 129, 0.35);
-      --text: #f4f4f5;
-      --muted: #9ca3af;
+      --bg: #040807;
+      --panel: rgba(6, 12, 10, 0.92);
+      --surface: #050c09;
+      --surface-hi: #08140f;
+      --border: rgba(16, 185, 129, 0.22);
+      --border-hi: rgba(52, 211, 153, 0.55);
+      --text: #ecfdf5;
+      --muted: #6ee7b7;
+      --dim: #52796a;
       --emerald: #10b981;
-      --indigo: #6366f1;
-      --danger: #ef4444;
+      --emerald-hi: #34d399;
+      --danger: #f87171;
+      --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+      --sans: "Segoe UI", Inter, -apple-system, sans-serif;
     }
 
     * {
@@ -23,6 +27,13 @@
       margin: 0;
       padding: 0;
       user-select: none;
+      scrollbar-width: none !important;
+    }
+
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
     }
 
     input {
@@ -32,32 +43,93 @@
     html, body {
       width: 100%;
       height: 100%;
-      overflow: hidden;
+      overflow: hidden !important;
       background: var(--bg);
       color: var(--text);
-      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, sans-serif;
-      font-size: 13px;
+      font-family: var(--sans);
+      font-size: 12.5px;
     }
 
-    .shell {
+    .hud-frame {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden !important;
       display: flex;
       flex-direction: column;
-      height: 100vh;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 46%),
-                  radial-gradient(circle at bottom left, rgba(99, 102, 241, 0.09), transparent 50%),
-                  var(--bg);
+      background: var(--bg);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 12px;
     }
+
+    /* Fondo Matrix + Grid + Scanline estilo VaultLogin */
+    #matrixCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .cyber-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(16, 185, 129, 0.075) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.075) 1px, transparent 1px);
+      background-size: 28px 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .laser-sweep {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 54px;
+      background: linear-gradient(to bottom, transparent, rgba(52, 211, 153, 0.08), transparent);
+      animation: hudScan 4.4s linear infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    @keyframes hudScan {
+      0% { transform: translateY(-100%); opacity: 0; }
+      15% { opacity: 0.85; }
+      85% { opacity: 0.85; }
+      100% { transform: translateY(480px); opacity: 0; }
+    }
+
+    /* Esquinas curvas HUD idénticas a VaultLogin */
+    .corner {
+      position: absolute;
+      width: 15px;
+      height: 15px;
+      border-color: rgba(52, 211, 153, 0.72);
+      border-style: solid;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; border-top-left-radius: 11px; }
+    .corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; border-top-right-radius: 11px; }
+    .corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-bottom-left-radius: 11px; }
+    .corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-bottom-right-radius: 11px; }
 
     /* Barra superior arrastrable */
     .titlebar {
+      position: relative;
+      z-index: 5;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(12, 16, 24, 0.85);
+      padding: 9px 13px;
+      border-bottom: 1px solid rgba(16, 185, 129, 0.18);
+      background: rgba(3, 7, 5, 0.82);
       cursor: grab;
+      flex-shrink: 0;
     }
 
     .brand {
@@ -65,31 +137,39 @@
       align-items: center;
       gap: 8px;
       pointer-events: none;
+      font-family: var(--mono);
     }
 
-    .orb {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--emerald);
-      box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+    .led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald-hi);
+      box-shadow: 0 0 9px var(--emerald-hi);
+      animation: pulseLed 2.2s ease-in-out infinite;
     }
 
-    .brand-name {
+    @keyframes pulseLed {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+
+    .brand-title {
+      font-size: 10.5px;
       font-weight: 700;
-      font-size: 12px;
-      letter-spacing: 0.14em;
-      color: #fff;
+      letter-spacing: 0.12em;
+      color: rgba(167, 243, 208, 0.95);
     }
 
-    .brand-tag {
-      font-family: Consolas, "JetBrains Mono", monospace;
-      font-size: 10px;
+    .ver-pill {
+      font-family: var(--mono);
+      font-size: 9.5px;
       padding: 2px 6px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.1);
       border: 1px solid rgba(16, 185, 129, 0.28);
-      color: #6ee7b7;
+      color: var(--muted);
+      letter-spacing: 0.05em;
     }
 
     .top-actions {
@@ -99,534 +179,1034 @@
     }
 
     .icon-btn {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
+      width: 25px;
+      height: 25px;
+      border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
-      color: var(--muted);
+      color: #6b9e8a;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       transition: all 0.15s ease;
-      font-size: 13px;
     }
 
     .icon-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.3);
+      color: var(--emerald-hi);
     }
 
-    .content {
+    .icon-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .icon-svg {
+      width: 13.5px;
+      height: 13.5px;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .spin {
+      animation: spin360 1.1s linear infinite;
+    }
+
+    @keyframes spin360 {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Banner de estado / auto-updater */
+    .status-banner {
+      position: relative;
+      z-index: 6;
+      margin: 7px 12px 0;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(16, 185, 129, 0.13);
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      color: #a7f3d0;
+      flex-shrink: 0;
+    }
+
+    .status-banner.error {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: #fecaca;
+    }
+
+    /* Contenedor de vistas: CERO scrollbars */
+    .view {
+      position: relative;
+      z-index: 4;
       flex: 1;
-      padding: 12px 14px 14px;
+      padding: 12px 14px 13px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      overflow-y: auto;
-    }
-
-    .content::-webkit-scrollbar {
-      width: 5px;
-    }
-    .content::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.14);
-      border-radius: 999px;
+      gap: 9px;
+      overflow: hidden !important;
+      min-height: 0;
     }
 
     .hidden {
       display: none !important;
     }
 
-    /* Vista de Captura */
-    .preview-box {
+    /* Viewport de preview con mira láser hacker */
+    .preview-stage {
       position: relative;
       width: 100%;
-      height: 162px;
-      border-radius: 12px;
+      height: 152px;
+      border-radius: 9px;
       overflow: hidden;
-      background: #030407;
-      border: 1px solid var(--border);
+      background: #020504;
+      border: 1px solid rgba(16, 185, 129, 0.26);
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
-    .preview-box img,
-    .preview-box video {
+    .preview-stage img,
+    .preview-stage video {
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
+      z-index: 1;
     }
 
-    .badge-overlay {
+    .preview-scan-overlay {
       position: absolute;
-      top: 8px;
-      left: 8px;
-      display: flex;
-      gap: 6px;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(16, 185, 129, 0.22) 50%,
+        transparent 100%
+      );
+      background-size: 100% 60px;
+      background-repeat: no-repeat;
+      animation: activeUploadScan 1.35s ease-in-out infinite;
       pointer-events: none;
+      z-index: 3;
     }
 
-    .pill {
-      font-family: Consolas, monospace;
-      font-size: 10px;
+    @keyframes activeUploadScan {
+      0% { background-position: 0 -60px; }
+      100% { background-position: 0 190px; }
+    }
+
+    .hud-badges {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      right: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-chip {
+      font-family: var(--mono);
+      font-size: 9.5px;
       font-weight: 600;
-      padding: 3px 7px;
-      border-radius: 6px;
-      background: rgba(7, 9, 14, 0.86);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #e4e4e7;
-      backdrop-filter: blur(8px);
-    }
-
-    .pill.video {
-      border-color: rgba(99, 102, 241, 0.45);
-      color: #c7d2fe;
-    }
-
-    .pill.shot {
-      border-color: rgba(16, 185, 129, 0.45);
+      letter-spacing: 0.06em;
+      padding: 2.5px 7px;
+      border-radius: 5px;
+      background: rgba(3, 8, 6, 0.88);
+      border: 1px solid rgba(52, 211, 153, 0.36);
       color: #a7f3d0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
-    .capture-header {
+    /* Consola terminal readout */
+    .console-box {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(2, 6, 4, 0.86);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: #a7f3d0;
+      flex-shrink: 0;
+    }
+
+    .console-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-    }
-
-    .capture-question {
-      font-size: 13.5px;
-      font-weight: 600;
-      color: #fff;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .capture-sub {
-      font-size: 11px;
-      color: var(--muted);
-      font-family: Consolas, monospace;
+    .console-dim {
+      color: #4d7c6b;
     }
 
-    .inputs-row {
+    .cursor-block {
+      display: inline-block;
+      width: 6px;
+      height: 11px;
+      background: var(--emerald-hi);
+      vertical-align: -1px;
+      margin-left: 4px;
+      animation: blinkCursor 0.9s steps(2, start) infinite;
+    }
+
+    @keyframes blinkCursor {
+      to { visibility: hidden; }
+    }
+
+    /* Inputs estilo terminal root@vault */
+    .grid-2 {
       display: grid;
-      grid-template-columns: 1.25fr 0.95fr;
-      gap: 7px;
+      grid-template-columns: 1.15fr 0.95fr;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
-    .field {
+    .term-field {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3.5px;
+      min-width: 0;
     }
 
-    .field label {
+    .term-label {
+      display: flex;
+      align-items: center;
+      gap: 4.5px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      color: #689f8a;
+    }
+
+    .term-label svg {
+      width: 11px;
+      height: 11px;
+      color: var(--emerald-hi);
+    }
+
+    .term-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #030806;
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      border-radius: 7px;
+      padding: 6px 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .term-input-wrap:focus-within {
+      border-color: rgba(52, 211, 153, 0.62);
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.12);
+    }
+
+    .term-prefix {
+      font-family: var(--mono);
       font-size: 10.5px;
-      color: var(--muted);
-      font-weight: 500;
+      color: var(--emerald-hi);
+      flex-shrink: 0;
     }
 
-    .input {
+    .term-input {
       width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 9px;
-      color: #fff;
-      font-size: 12px;
+      min-width: 0;
+      border: none;
       outline: none;
-      transition: border-color 0.15s ease;
+      background: transparent;
+      color: #ecfdf5;
+      font-family: var(--mono);
+      font-size: 11px;
     }
 
-    .input:focus {
-      border-color: rgba(16, 185, 129, 0.55);
+    .term-input::placeholder {
+      color: #385c4f;
     }
 
-    .toggle-bar {
+    /* Switches cyber */
+    .cyber-toggle {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 7px 10px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6.5px 10px;
+      border-radius: 8px;
+      background: rgba(5, 14, 10, 0.78);
+      border: 1px solid rgba(16, 185, 129, 0.18);
       cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      flex-shrink: 0;
     }
 
-    .toggle-bar:hover {
-      border-color: rgba(255, 255, 255, 0.16);
+    .cyber-toggle:hover {
+      border-color: rgba(52, 211, 153, 0.38);
+      background: rgba(8, 22, 16, 0.88);
     }
 
-    .toggle-label {
+    .toggle-left {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       font-size: 11.5px;
-      color: #e4e4e7;
+      color: #d1fae5;
     }
 
-    .switch {
+    .toggle-left svg {
+      color: var(--emerald-hi);
+    }
+
+    .cyber-switch {
       width: 32px;
-      height: 18px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.15);
+      height: 17px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.28);
       position: relative;
-      transition: background 0.18s ease;
+      transition: all 0.18s ease;
+      flex-shrink: 0;
     }
 
-    .switch::after {
+    .cyber-switch::after {
       content: "";
       position: absolute;
       top: 2px;
       left: 2px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #fff;
-      transition: transform 0.18s ease;
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      background: #4d7c6b;
+      transition: all 0.18s ease;
     }
 
-    .switch.on {
-      background: var(--emerald);
+    .cyber-switch.on {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: var(--emerald-hi);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.22);
     }
 
-    .switch.on::after {
-      transform: translateX(14px);
+    .cyber-switch.on::after {
+      transform: translateX(15px);
+      background: var(--emerald-hi);
+      box-shadow: 0 0 6px var(--emerald-hi);
     }
 
-    .progress-wrap {
+    /* Telemetría de subida por segmentos estilo Hacker */
+    .telemetry-panel {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       padding: 8px 10px;
-      border-radius: 9px;
-      background: rgba(99, 102, 241, 0.08);
-      border: 1px solid rgba(99, 102, 241, 0.25);
-    }
-
-    .progress-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: #d4d4d8;
-      font-family: Consolas, monospace;
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--indigo), var(--emerald));
-      transition: width 0.2s ease;
-    }
-
-    .alert {
-      padding: 7px 10px;
       border-radius: 8px;
-      font-size: 11.5px;
-      line-height: 1.35;
+      background: rgba(4, 14, 10, 0.92);
+      border: 1px solid rgba(52, 211, 153, 0.36);
+      flex-shrink: 0;
     }
 
-    .alert.error {
-      background: rgba(239, 68, 68, 0.13);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
-    }
-
-    .alert.ok {
-      background: rgba(16, 185, 129, 0.13);
-      border: 1px solid rgba(16, 185, 129, 0.35);
+    .telemetry-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
       color: #a7f3d0;
     }
 
-    .btn-row {
+    .segments-bar {
+      display: grid;
+      grid-template-columns: repeat(18, 1fr);
+      gap: 3px;
+      height: 8px;
+    }
+
+    .seg {
+      border-radius: 2px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.18);
+      transition: background 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .seg.lit {
+      background: var(--emerald-hi);
+      border-color: #6ee7b7;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+    }
+
+    .seg.pulse {
+      animation: segPulse 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes segPulse {
+      from { opacity: 0.45; }
+      to { opacity: 1; }
+    }
+
+    /* Botonera inferior estilo >_ DESBLOQUEAR STUDIO -> */
+    .actions-row {
       margin-top: auto;
       display: flex;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .btn {
-      flex: 1;
-      padding: 9px 12px;
-      border-radius: 9px;
-      font-size: 12.5px;
+      padding: 8.5px 12px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
       font-weight: 600;
-      border: 1px solid transparent;
+      letter-spacing: 0.07em;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.16s ease;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
+      border: 1px solid transparent;
     }
 
     .btn:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
       cursor: not-allowed;
     }
 
-    .btn-primary {
-      flex: 1.65;
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #03130d;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.25);
+    .btn-cyber {
+      flex: 1.75;
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.48);
+      color: #a7f3d0;
+      box-shadow: inset 0 0 18px rgba(16, 185, 129, 0.12), 0 4px 18px rgba(0, 0, 0, 0.5);
     }
 
-    .btn-primary:hover:not(:disabled) {
-      filter: brightness(1.08);
+    .btn-cyber:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: #6ee7b7;
+      color: #ecfdf5;
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.32);
     }
 
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.05);
-      border-color: rgba(255, 255, 255, 0.11);
-      color: #d4d4d8;
+    .btn-muted {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(16, 185, 129, 0.18);
+      color: #7ca997;
     }
 
-    .btn-ghost:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+    .btn-muted:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.09);
+      border-color: rgba(16, 185, 129, 0.32);
+      color: #d1fae5;
     }
 
-    /* Vista Idle / Esperando Win+Shift+S */
-    .idle-card {
+    /* VISTA ÉXITO: Animación Hacker de Nodo Desplegado */
+    .deploy-hero {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: radial-gradient(circle at center, rgba(16, 185, 129, 0.13), rgba(3, 8, 6, 0.85) 70%);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .orbital-emblem {
+      position: relative;
+      width: 66px;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-outer {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1px dashed rgba(52, 211, 153, 0.55);
+      animation: spin360 8s linear infinite;
+    }
+
+    .ring-inner {
+      position: absolute;
+      inset: 7px;
+      border-radius: 50%;
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      border-top-color: #6ee7b7;
+      animation: spinReverse 3.2s linear infinite;
+    }
+
+    @keyframes spinReverse {
+      to { transform: rotate(-360deg); }
+    }
+
+    .shockwave {
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1.5px solid var(--emerald-hi);
+      animation: radarPing 1.7s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes radarPing {
+      0% { transform: scale(0.75); opacity: 0.9; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    .emblem-core {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(110, 231, 183, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #a7f3d0;
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.45);
+      animation: corePop 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .emblem-core svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    @keyframes corePop {
+      0% { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .deploy-title {
+      font-family: var(--mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #ecfdf5;
+      text-shadow: 0 0 14px rgba(52, 211, 153, 0.45);
+    }
+
+    .url-terminal {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #020604;
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #6ee7b7;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: text;
+    }
+
+    .autoclose-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2.5px;
+      width: 100%;
+      background: linear-gradient(90deg, transparent, var(--emerald-hi));
+      transform-origin: left center;
+    }
+
+    .autoclose-bar.running {
+      animation: depleteBar 4.5s linear forwards;
+    }
+
+    @keyframes depleteBar {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+
+    /* VISTA IDLE */
+    .idle-stage {
       flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 10px;
+      gap: 12px;
       padding: 16px;
-      border-radius: 12px;
-      border: 1px dashed rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.02);
+      border-radius: 10px;
+      background: rgba(4, 11, 8, 0.78);
+      border: 1px solid rgba(16, 185, 129, 0.22);
     }
 
-    .kbd {
-      font-family: Consolas, monospace;
-      font-size: 11px;
-      padding: 3px 7px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #fff;
-    }
-
-    /* Vista Éxito */
-    .success-box {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 11px;
-      padding: 14px;
-      border-radius: 12px;
-      background: rgba(16, 185, 129, 0.07);
-      border: 1px solid rgba(16, 185, 129, 0.28);
-    }
-
-    .url-box {
-      font-family: Consolas, monospace;
-      font-size: 11.5px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: #06080d;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #6ee7b7;
-      word-break: break-all;
-      user-select: text;
-    }
-
-    .dirs-list {
-      font-family: Consolas, monospace;
-      font-size: 10px;
-      color: #9ca3af;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
-      padding: 6px 8px;
-      max-height: 62px;
-      overflow-y: auto;
-      line-height: 1.45;
+    .kbd-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      color: #a7f3d0;
     }
   </style>
 </head>
 <body>
-  <div class="shell">
+  <div class="hud-frame" id="hudFrame">
+    <canvas id="matrixCanvas"></canvas>
+    <div class="cyber-grid"></div>
+    <div class="laser-sweep"></div>
+
+    <span class="corner tl"></span>
+    <span class="corner tr"></span>
+    <span class="corner bl"></span>
+    <span class="corner br"></span>
+
+    <!-- BARRA SUPERIOR -->
     <div class="titlebar" id="titlebar">
       <div class="brand">
-        <span class="orb"></span>
-        <span class="brand-name">IGRIS</span>
-        <span class="brand-tag" id="headerBadge">v1.0.0</span>
+        <span class="led"></span>
+        <span class="brand-title">IGRIS // CAPTURE-NODE</span>
+        <span class="ver-pill" id="headerBadge">v1.0.0</span>
       </div>
       <div class="top-actions">
-        <button class="icon-btn" id="btnCheckUpdateTop" title="Buscar actualización">↻</button>
-        <button class="icon-btn" id="btnToggleSettings" title="Configuración">⚙</button>
-        <button class="icon-btn" id="btnHide" title="Ocultar en bandeja (Esc)">✕</button>
+        <button class="icon-btn" id="btnCheckUpdateTop" title="Sincronizar versión">
+          <svg class="icon-svg" id="iconRefresh" viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+            <path d="M8 16H3v5" />
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnToggleSettings" title="Configuración del nodo">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <line x1="21" x2="14" y1="4" y2="4" />
+            <line x1="10" x2="3" y1="4" y2="4" />
+            <line x1="21" x2="12" y1="12" y2="12" />
+            <line x1="8" x2="3" y1="12" y2="12" />
+            <line x1="21" x2="16" y1="20" y2="20" />
+            <line x1="12" x2="3" y1="20" y2="20" />
+            <line x1="14" x2="14" y1="2" y2="6" />
+            <line x1="8" x2="8" y1="10" y2="14" />
+            <line x1="16" x2="16" y1="18" y2="22" />
+          </svg>
+        </button>
+        <button class="icon-btn danger" id="btnHide" title="Ocultar en bandeja (Esc)">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
       </div>
     </div>
 
-    <div class="alert ok hidden" id="updateBanner" style="margin:8px 14px 0;font-weight:600;"></div>
+    <!-- BANNER DE ESTADO / AUTO-UPDATER -->
+    <div class="status-banner hidden" id="updateBanner">
+      <svg class="icon-svg" viewBox="0 0 24 24">
+        <polyline points="4 17 10 11 4 5" />
+        <line x1="12" x2="20" y1="19" y2="19" />
+      </svg>
+      <span id="updateBannerText">SYNC_OK</span>
+    </div>
 
-    <!-- VISTA 1: CAPTURA DETECTADA -->
-    <div class="content" id="viewCapture">
-      <div class="preview-box">
-        <img id="previewImg" class="hidden" alt="Vista previa" />
+    <!-- VISTA 1: CAPTURA / SUBIDA EN CURSO -->
+    <div class="view" id="viewCapture">
+      <div class="preview-stage">
+        <img id="previewImg" class="hidden" alt="Preview" />
         <video id="previewVideo" class="hidden" muted autoplay loop playsinline controls></video>
-        <div class="badge-overlay">
-          <span class="pill shot" id="kindPill">CAPTURA</span>
-          <span class="pill" id="metaPill">1.2 MB</span>
+        <div class="preview-scan-overlay hidden" id="uploadLaser"></div>
+        <div class="hud-badges">
+          <span class="hud-chip" id="kindPill">CAPTURE // PNG</span>
+          <span class="hud-chip" id="metaPill">0 KB</span>
         </div>
       </div>
 
-      <div class="capture-header">
-        <div>
-          <div class="capture-question">¿Subir esta captura a IGRIS?</div>
-          <div class="capture-sub" id="sourceLabel">Win+Shift+S · Recién capturado</div>
+      <div class="console-box" id="captureConsole">
+        <div class="console-row">
+          <span id="sourceLabel">&gt; BUFFER :: WIN_SHIFT_S</span>
+          <span class="console-dim">STEALTH_OK</span>
         </div>
       </div>
 
-      <div class="inputs-row">
-        <div class="field">
-          <input class="input" id="inputTitle" type="text" placeholder="Título opcional..." />
+      <!-- Formulario previo a subir -->
+      <div id="preUploadControls" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="grid-2">
+          <div class="term-field">
+            <label class="term-label">
+              <svg class="icon-svg" viewBox="0 0 24 24">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" x2="20" y1="19" y2="19" />
+              </svg>
+              <span>TITLE_TAG</span>
+            </label>
+            <div class="term-input-wrap">
+              <span class="term-prefix">&gt;_</span>
+              <input class="term-input" id="inputTitle" type="text" placeholder="titulo_opcional..." />
+            </div>
+          </div>
+
+          <div class="term-field">
+            <label class="term-label">
+              <svg class="icon-svg" viewBox="0 0 24 24">
+                <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+                <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+              </svg>
+              <span>CIPHER_KEY</span>
+            </label>
+            <div class="term-input-wrap">
+              <span class="term-prefix">#</span>
+              <input class="term-input" id="inputPassword" type="password" placeholder="sin_clave..." />
+            </div>
+          </div>
         </div>
-        <div class="field">
-          <input class="input" id="inputPassword" type="password" placeholder="Clave opcional..." />
+
+        <div class="cyber-toggle hidden" id="optimizeRow">
+          <div class="toggle-left">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+            </svg>
+            <span>FFmpeg Stream Optimizer (H.264 / Sin pérdida visual)</span>
+          </div>
+          <div class="cyber-switch on" id="optimizeSwitch"></div>
         </div>
       </div>
 
-      <div class="toggle-bar hidden" id="optimizeRow">
-        <div class="toggle-label">
-          <span>⚡</span>
-          <span>Optimizar peso del video (FFmpeg)</span>
-        </div>
-        <div class="switch on" id="optimizeSwitch"></div>
-      </div>
-
-      <div class="progress-wrap hidden" id="progressWrap">
-        <div class="progress-top">
-          <span id="progressLabel">Subiendo...</span>
+      <!-- Telemetría animada durante la subida -->
+      <div class="telemetry-panel hidden" id="progressWrap">
+        <div class="telemetry-head">
+          <span><span id="progressLabel">TX_STREAM :: INICIANDO</span><span class="cursor-block"></span></span>
           <span id="progressPct">0%</span>
         </div>
-        <div class="progress-track">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
+        <div class="segments-bar" id="segmentsBar"></div>
       </div>
 
-      <div class="alert error hidden" id="captureError"></div>
-
-      <div class="btn-row">
-        <button class="btn btn-ghost" id="btnDismiss" type="button">Ignorar</button>
-        <button class="btn btn-primary" id="btnUpload" type="button">Subir y copiar link</button>
+      <div class="status-banner error hidden" id="captureError" style="margin:0;">
+        <svg class="icon-svg" viewBox="0 0 24 24">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+          <line x1="12" x2="12" y1="8" y2="12" />
+          <line x1="12" x2="12.01" y1="16" y2="16" />
+        </svg>
+        <span id="captureErrorText">ERROR</span>
       </div>
-    </div>
 
-    <!-- VISTA 2: ÉXITO / LINK COPIADO -->
-    <div class="content hidden" id="viewSuccess">
-      <div class="success-box">
-        <div style="font-size:14px;font-weight:700;color:#fff;">
-          ✅ ¡Subido! Link copiado al portapapeles
-        </div>
-        <div style="font-size:11.5px;color:#a1a1aa;">
-          Ya puedes pegarlo directo con <span class="kbd">Ctrl + V</span> en Discord o WhatsApp:
-        </div>
-        <div class="url-box" id="resultUrl">https://igris.app/v/...</div>
-      </div>
-      <div class="btn-row">
-        <button class="btn btn-ghost" id="btnCopyAgain" type="button">Copiar link</button>
-        <button class="btn btn-primary" id="btnDoneClose" type="button">Listo</button>
+      <div class="actions-row">
+        <button class="btn btn-muted" id="btnDismiss" type="button">DESCARTAR</button>
+        <button class="btn btn-cyber" id="btnUpload" type="button">
+          <span>&gt;_ SUBIR A IGRIS</span>
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </button>
       </div>
     </div>
 
-    <!-- VISTA 3: ESPERANDO CAPTURA (IDLE) -->
-    <div class="content hidden" id="viewIdle">
-      <div class="idle-card">
-        <div style="font-size:15px;font-weight:700;color:#fff;">
-          IGRIS activo en segundo plano
+    <!-- VISTA 2: ANIMACIÓN NODO SELLADO / LINK ARRIBA -->
+    <div class="view hidden" id="viewSuccess">
+      <div class="deploy-hero" id="deployHero">
+        <div class="orbital-emblem">
+          <span class="ring-outer"></span>
+          <span class="ring-inner"></span>
+          <span class="shockwave"></span>
+          <div class="emblem-core">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </div>
         </div>
-        <div style="font-size:12px;color:#a1a1aa;line-height:1.5;">
-          Saca una captura o graba un video con <span class="kbd">Win + Shift + S</span>.<br/>
-          Esta ventanita aparecerá automáticamente abajo a la derecha para preguntarte si quieres subirlo.
+
+        <div class="deploy-title" id="deployScrambleTitle">NODO SELLADO // ONLINE</div>
+
+        <div class="console-box" style="width:100%;">
+          <div class="console-row">
+            <span>&gt; VAULT_TX :: PAYLOAD_COMMITTED</span>
+            <span style="color:#34d399;">[200_OK]</span>
+          </div>
+          <div class="console-row">
+            <span>&gt; CLIPBOARD :: LINK_INJECTED (CTRL+V)</span>
+            <span style="color:#34d399;">[READY]</span>
+          </div>
         </div>
-        <div style="display:flex;gap:8px;margin-top:6px;">
-          <button class="btn btn-ghost" id="btnGrabClipboard" type="button">Subir portapapeles actual</button>
-          <button class="btn btn-primary" id="btnMinimizeTray" type="button">Dejar en bandeja</button>
-        </div>
+
+        <div class="url-terminal" id="resultUrl">https://igris.app/v/...</div>
+        <div class="autoclose-bar" id="autoCloseBar"></div>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn btn-muted" id="btnCopyAgain" type="button">
+          <svg class="icon-svg" id="copyBtnIcon" viewBox="0 0 24 24">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          <span id="copyBtnLabel">COPIAR_LINK</span>
+        </button>
+        <button class="btn btn-cyber" id="btnDoneClose" type="button">
+          <span>&gt;_ CERRAR NODO</span>
+        </button>
       </div>
     </div>
 
-    <!-- VISTA 4: CONFIGURACIÓN -->
-    <div class="content hidden" id="viewSettings">
-      <div style="font-size:13.5px;font-weight:700;color:#fff;">
-        Conexión con tu bóveda IGRIS
-      </div>
+    <!-- VISTA 3: IDLE / ESCUCHANDO WIN+SHIFT+S -->
+    <div class="view hidden" id="viewIdle">
+      <div class="idle-stage">
+        <div class="orbital-emblem">
+          <span class="ring-outer"></span>
+          <div class="emblem-core">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </div>
+        </div>
 
-      <div class="inputs-row">
-        <div class="field">
-          <label>Dominio IGRIS</label>
-          <input class="input" id="cfgServerUrl" type="text" placeholder="https://igris.app" />
+        <div style="font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:0.1em;color:#ecfdf5;">
+          DAEMON ACTIVO // ESCUCHANDO
         </div>
-        <div class="field">
-          <label>Ruta secreta</label>
-          <input class="input" id="cfgSecretPath" type="text" placeholder="Ruta secreta..." />
-        </div>
-      </div>
 
-      <div class="inputs-row">
-        <div class="field">
-          <label>Usuario</label>
-          <input class="input" id="cfgUsername" type="text" placeholder="Tu usuario..." />
-        </div>
-        <div class="field">
-          <label>Contraseña</label>
-          <input class="input" id="cfgPassword" type="password" placeholder="Tu contraseña..." />
+        <div style="font-size:12px;color:#8bb5a5;line-height:1.55;max-width:320px;">
+          Captura pantalla o graba video con <span class="kbd-tag">Win + Shift + S</span>.<br />
+          El terminal interceptará el archivo al instante para inyectarlo en tu bóveda.
         </div>
       </div>
 
-      <div class="toggle-bar" id="cfgClipboardRow">
-        <div class="toggle-label">📋 Detectar recortes del portapapeles (Win+Shift+S)</div>
-        <div class="switch on" id="cfgClipboardSwitch"></div>
+      <div class="actions-row">
+        <button class="btn btn-muted" id="btnGrabClipboard" type="button">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          </svg>
+          <span>PORTAPAPELES</span>
+        </button>
+        <button class="btn btn-cyber" id="btnMinimizeTray" type="button">
+          <span>&gt;_ MODO STEALTH</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- VISTA 4: CONFIGURACIÓN ROOT TERMINAL (CERO PATHS LARGOS, CERO SCROLLS) -->
+    <div class="view hidden" id="viewSettings">
+      <div class="console-box">
+        <div class="console-row">
+          <span>&gt; ROOT_LINK :: VAULT_CREDENTIALS</span>
+          <span id="watchedCountBadge" style="color:#34d399;">NODES_READY</span>
+        </div>
       </div>
 
-      <div class="toggle-bar" id="cfgOptimizeRow">
-        <div class="toggle-label">⚡ Optimizar videos por defecto al subir</div>
-        <div class="switch on" id="cfgOptimizeSwitch"></div>
+      <div class="grid-2">
+        <div class="term-field">
+          <label class="term-label">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+              <path d="M2 12h20" />
+            </svg>
+            <span>HOST_DOMAIN</span>
+          </label>
+          <div class="term-input-wrap">
+            <input class="term-input" id="cfgServerUrl" type="text" placeholder="https://igris.app" />
+          </div>
+        </div>
+
+        <div class="term-field">
+          <label class="term-label">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" x2="20" y1="19" y2="19" />
+            </svg>
+            <span>SECRET_GATE</span>
+          </label>
+          <div class="term-input-wrap">
+            <span class="term-prefix">/</span>
+            <input class="term-input" id="cfgSecretPath" type="text" placeholder="ruta_secreta" />
+          </div>
+        </div>
       </div>
 
-      <div class="toggle-bar" id="cfgAutostartRow">
-        <div class="toggle-label">🚀 Iniciar automáticamente con Windows</div>
-        <div class="switch on" id="cfgAutostartSwitch"></div>
+      <div class="grid-2">
+        <div class="term-field">
+          <label class="term-label">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>OWNER_ID</span>
+          </label>
+          <div class="term-input-wrap">
+            <span class="term-prefix">id$</span>
+            <input class="term-input" id="cfgUsername" type="text" placeholder="propietario..." />
+          </div>
+        </div>
+
+        <div class="term-field">
+          <label class="term-label">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>MASTER_KEY</span>
+          </label>
+          <div class="term-input-wrap">
+            <span class="term-prefix">#</span>
+            <input class="term-input" id="cfgPassword" type="password" placeholder="clave_maestra..." />
+          </div>
+        </div>
       </div>
 
-      <div class="field">
-        <label>Carpetas Win+Shift+S detectadas automáticamente</label>
-        <div class="dirs-list" id="watchedDirsBox">Detectando carpetas...</div>
+      <div class="cyber-toggle" id="cfgClipboardRow">
+        <div class="toggle-left">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          </svg>
+          <span>Interceptar portapapeles (Win + Shift + S)</span>
+        </div>
+        <div class="cyber-switch on" id="cfgClipboardSwitch"></div>
       </div>
 
-      <div class="alert hidden" id="settingsFeedback"></div>
+      <div class="cyber-toggle" id="cfgOptimizeRow">
+        <div class="toggle-left">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+          </svg>
+          <span>Optimizar videos con FFmpeg al subir</span>
+        </div>
+        <div class="cyber-switch on" id="cfgOptimizeSwitch"></div>
+      </div>
 
-      <div class="btn-row">
-        <button class="btn btn-ghost" id="btnCancelSettings" type="button">Volver</button>
-        <button class="btn btn-primary" id="btnSaveSettings" type="button">Guardar y probar</button>
+      <div class="cyber-toggle" id="cfgAutostartRow">
+        <div class="toggle-left">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <rect width="16" height="16" x="4" y="4" rx="2" />
+            <rect width="6" height="6" x="9" y="9" rx="1" />
+            <path d="M15 2v2" /><path d="M15 20v2" /><path d="M2 15h2" /><path d="M2 9h2" />
+            <path d="M20 15h2" /><path d="M20 9h2" /><path d="M9 2v2" /><path d="M9 20v2" />
+          </svg>
+          <span>Arranque automático con Windows</span>
+        </div>
+        <div class="cyber-switch on" id="cfgAutostartSwitch"></div>
+      </div>
+
+      <div class="status-banner hidden" id="settingsFeedback" style="margin:0;">
+        <svg class="icon-svg" viewBox="0 0 24 24">
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" x2="20" y1="19" y2="19" />
+        </svg>
+        <span id="settingsFeedbackText"></span>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn btn-muted" id="btnCancelSettings" type="button">VOLVER</button>
+        <button class="btn btn-cyber" id="btnSaveSettings" type="button">
+          <span>&gt;_ VINCULAR NODO</span>
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </button>
       </div>
     </div>
   </div>
 
   <script>
+    // 1. Lluvia Matrix ligera en canvas (0% CPU cuando está oculto en la bandeja)
+    (function initMatrixRain() {
+      const canvas = document.getElementById("matrixCanvas");
+      const ctx = canvas.getContext("2d");
+      const glyphs = "01ABCDEF79#$%&*+<>ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ";
+      const colW = 16;
+      let cols = 0;
+      let drops = [];
+
+      function resize() {
+        canvas.width = window.innerWidth || 416;
+        canvas.height = window.innerHeight || 458;
+        cols = Math.floor(canvas.width / colW);
+        drops = Array.from({ length: cols }, () => Math.random() * -25);
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      setInterval(() => {
+        if (document.hidden) return;
+        ctx.fillStyle = "rgba(4, 8, 7, 0.16)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#10b981";
+        ctx.font = "11px Consolas, monospace";
+
+        for (let i = 0; i < drops.length; i++) {
+          const ch = glyphs[Math.floor(Math.random() * glyphs.length)];
+          ctx.fillText(ch, i * colW, drops[i] * colW);
+          if (drops[i] * colW > canvas.height && Math.random() > 0.965) {
+            drops[i] = 0;
+          }
+          drops[i] += 0.55;
+        }
+      }, 75);
+    })();
+
+    // 2. Generar los 18 segmentos del medidor de telemetría
+    const TOTAL_SEGMENTS = 18;
+    const segContainer = document.getElementById("segmentsBar");
+    const segEls = [];
+    for (let i = 0; i < TOTAL_SEGMENTS; i++) {
+      const d = document.createElement("div");
+      d.className = "seg";
+      segContainer.appendChild(d);
+      segEls.push(d);
+    }
+
+    function updateTelemetrySegments(pct) {
+      const litCount = Math.max(1, Math.round((pct / 100) * TOTAL_SEGMENTS));
+      segEls.forEach((el, idx) => {
+        const isLit = idx < litCount;
+        const isEdge = idx === litCount - 1 && pct < 100;
+        el.className = "seg" + (isLit ? " lit" : "") + (isEdge ? " pulse" : "");
+      });
+    }
+
+    // 3. Efecto scramble hacker idéntico a VaultLogin
+    const CIPHER_CHARS = "0123456789ABCDEF#%&*<>/_";
+    function scrambleElementText(el, finalStr, durationMs) {
+      const start = performance.now();
+      function step(now) {
+        const t = Math.min(1, (now - start) / durationMs);
+        const locked = Math.floor(t * finalStr.length);
+        let out = "";
+        for (let i = 0; i < finalStr.length; i++) {
+          const ch = finalStr[i];
+          if (i < locked || ch === " " || ch === "/" || ch === ":" || ch === ".") {
+            out += ch;
+          } else {
+            out += CIPHER_CHARS[Math.floor(Math.random() * CIPHER_CHARS.length)];
+          }
+        }
+        el.textContent = out;
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
     function postIpc(payload) {
       if (window.ipc && window.ipc.postMessage) {
         window.ipc.postMessage(JSON.stringify(payload));
@@ -651,13 +1231,42 @@
       start_with_windows: true,
     };
     let autoCloseTimer = null;
+    let autoClosePaused = false;
 
     function clearAutoClose() {
       if (autoCloseTimer) {
         clearTimeout(autoCloseTimer);
         autoCloseTimer = null;
       }
+      const bar = document.getElementById("autoCloseBar");
+      bar.classList.remove("running");
     }
+
+    function startSuccessAutoClose() {
+      clearAutoClose();
+      const bar = document.getElementById("autoCloseBar");
+      void bar.offsetWidth;
+      bar.classList.add("running");
+      autoCloseTimer = setTimeout(() => {
+        if (!autoClosePaused) {
+          postIpc({ cmd: "dismiss" });
+        }
+      }, 4500);
+    }
+
+    document.getElementById("hudFrame").addEventListener("mouseenter", () => {
+      if (currentView === "success") {
+        autoClosePaused = true;
+        clearAutoClose();
+      }
+    });
+
+    document.getElementById("hudFrame").addEventListener("mouseleave", () => {
+      if (currentView === "success" && autoClosePaused) {
+        autoClosePaused = false;
+        startSuccessAutoClose();
+      }
+    });
 
     function showView(name) {
       clearAutoClose();
@@ -681,7 +1290,6 @@
       el.classList.toggle("on", Boolean(on));
     }
 
-    // Arrastrar ventana desde la barra superior
     document.getElementById("titlebar").addEventListener("mousedown", (e) => {
       if (e.target.closest("button")) return;
       postIpc({ cmd: "drag" });
@@ -697,6 +1305,14 @@
 
     document.getElementById("btnGrabClipboard").addEventListener("click", () => {
       postIpc({ cmd: "grab_clipboard" });
+    });
+
+    document.getElementById("btnCheckUpdateTop").addEventListener("click", () => {
+      const icon = document.getElementById("iconRefresh");
+      icon.classList.add("spin");
+      setTimeout(() => icon.classList.remove("spin"), 1200);
+      window.igrisShowUpdateBanner("ok", "CONSULTANDO RELEASES EN GITHUB...", false);
+      postIpc({ cmd: "check_update" });
     });
 
     document.getElementById("btnToggleSettings").addEventListener("click", () => {
@@ -750,24 +1366,24 @@
 
     document.getElementById("btnCopyAgain").addEventListener("click", () => {
       const url = document.getElementById("resultUrl").textContent || "";
-      if (url) postIpc({ cmd: "copy_url", url });
+      if (!url) return;
+      postIpc({ cmd: "copy_url", url });
+      const lbl = document.getElementById("copyBtnLabel");
+      lbl.textContent = "COPIADO_OK";
+      setTimeout(() => {
+        lbl.textContent = "COPIAR_LINK";
+      }, 1500);
     });
 
     document.getElementById("btnDoneClose").addEventListener("click", () => {
       postIpc({ cmd: "dismiss" });
     });
 
-    document.getElementById("btnCheckUpdateTop").addEventListener("click", () => {
-      window.igrisShowUpdateBanner("ok", "Buscando nueva versión en GitHub...", false);
-      postIpc({ cmd: "check_update" });
-    });
-
     document.getElementById("btnSaveSettings").addEventListener("click", () => {
       const btn = document.getElementById("btnSaveSettings");
       btn.disabled = true;
-      btn.textContent = "Verificando...";
-      const fb = document.getElementById("settingsFeedback");
-      fb.classList.add("hidden");
+      btn.querySelector("span").textContent = ">_ VERIFICANDO...";
+      document.getElementById("settingsFeedback").classList.add("hidden");
 
       postIpc({
         cmd: "save_config",
@@ -789,7 +1405,7 @@
       }
     });
 
-    // API expuesta a Rust vía evaluate_script
+    // API llamada por Rust
     window.igrisHydrateConfig = function (cfg, watchedDirs, openSettings, versionLabel) {
       if (versionLabel) {
         document.getElementById("headerBadge").textContent = "v" + versionLabel;
@@ -809,12 +1425,9 @@
       setSwitch(document.getElementById("cfgAutostartSwitch"), cfgState.start_with_windows);
       setSwitch(document.getElementById("optimizeSwitch"), optimizeToggle);
 
-      const box = document.getElementById("watchedDirsBox");
-      if (watchedDirs && watchedDirs.length > 0) {
-        box.textContent = watchedDirs.join("\n");
-      } else {
-        box.textContent = "Portapapeles activo (carpetas Screenshots / Screen Recordings se detectarán al crear capturas)";
-      }
+      const count = Array.isArray(watchedDirs) ? watchedDirs.length : 0;
+      document.getElementById("watchedCountBadge").textContent =
+        (count + (cfgState.watch_clipboard ? 1 : 0)) + "_SENSORS_ON";
 
       if (openSettings) {
         showView("settings");
@@ -833,9 +1446,13 @@
       document.getElementById("inputPassword").value = "";
       document.getElementById("captureError").classList.add("hidden");
       document.getElementById("progressWrap").classList.add("hidden");
-      document.getElementById("btnUpload").disabled = false;
-      document.getElementById("btnUpload").textContent = "Subir y copiar link";
-      document.getElementById("btnDismiss").textContent = "Ignorar";
+      document.getElementById("uploadLaser").classList.add("hidden");
+      document.getElementById("preUploadControls").classList.remove("hidden");
+
+      const upBtn = document.getElementById("btnUpload");
+      upBtn.disabled = false;
+      upBtn.querySelector("span").textContent = ">_ SUBIR A IGRIS";
+      document.getElementById("btnDismiss").textContent = "DESCARTAR";
 
       const img = document.getElementById("previewImg");
       const vid = document.getElementById("previewVideo");
@@ -849,8 +1466,7 @@
         img.removeAttribute("src");
         vid.src = mediaUrl;
         vid.classList.remove("hidden");
-        kindPill.textContent = "VIDEO";
-        kindPill.className = "pill video";
+        kindPill.textContent = "STREAM // VIDEO";
         metaPill.textContent = humanSize(item.size_bytes);
         optRow.classList.remove("hidden");
       } else {
@@ -859,71 +1475,94 @@
         vid.classList.add("hidden");
         img.src = mediaUrl;
         img.classList.remove("hidden");
-        kindPill.textContent = "CAPTURA";
-        kindPill.className = "pill shot";
-        const dims = item.width && item.height ? item.width + "×" + item.height + " · " : "";
+        kindPill.textContent = "CAPTURE // RAW";
+        const dims = item.width && item.height ? item.width + "x" + item.height + " · " : "";
         metaPill.textContent = dims + humanSize(item.size_bytes);
         optRow.classList.add("hidden");
       }
 
       document.getElementById("sourceLabel").textContent =
-        item.source_label + " · " + item.filename;
+        "> " + item.source_label.toUpperCase();
 
       showView("capture");
     };
 
     window.igrisUploadProgress = function (pct, label) {
       isUploading = true;
-      document.getElementById("btnUpload").disabled = true;
-      document.getElementById("btnUpload").textContent = "Subiendo...";
-      document.getElementById("btnDismiss").textContent = "Cancelar";
+      document.getElementById("preUploadControls").classList.add("hidden");
+      document.getElementById("uploadLaser").classList.remove("hidden");
+      const upBtn = document.getElementById("btnUpload");
+      upBtn.disabled = true;
+      upBtn.querySelector("span").textContent = ">_ TRANSMITIENDO...";
+      document.getElementById("btnDismiss").textContent = "ABORTAR";
+
       const wrap = document.getElementById("progressWrap");
       wrap.classList.remove("hidden");
-      document.getElementById("progressLabel").textContent = label;
+      document.getElementById("progressLabel").textContent = "TX :: " + label.toUpperCase();
       document.getElementById("progressPct").textContent = pct + "%";
-      document.getElementById("progressFill").style.width = pct + "%";
+      updateTelemetrySegments(pct);
     };
 
     window.igrisUploadError = function (msg) {
       isUploading = false;
-      document.getElementById("btnUpload").disabled = false;
-      document.getElementById("btnUpload").textContent = "Reintentar subida";
-      document.getElementById("btnDismiss").textContent = "Ignorar";
+      document.getElementById("uploadLaser").classList.add("hidden");
+      document.getElementById("progressWrap").classList.add("hidden");
+      document.getElementById("preUploadControls").classList.remove("hidden");
+
+      const upBtn = document.getElementById("btnUpload");
+      upBtn.disabled = false;
+      upBtn.querySelector("span").textContent = ">_ REINTENTAR";
+      document.getElementById("btnDismiss").textContent = "DESCARTAR";
+
       const err = document.getElementById("captureError");
-      err.textContent = msg;
+      document.getElementById("captureErrorText").textContent = msg;
       err.classList.remove("hidden");
     };
 
     window.igrisUploadSuccess = function (shareUrl) {
       isUploading = false;
       activeCapture = null;
+      document.getElementById("uploadLaser").classList.add("hidden");
       const vid = document.getElementById("previewVideo");
       vid.pause();
-      document.getElementById("resultUrl").textContent = shareUrl;
+
       showView("success");
-      autoCloseTimer = setTimeout(() => {
-        postIpc({ cmd: "dismiss" });
-      }, 4500);
+      scrambleElementText(
+        document.getElementById("deployScrambleTitle"),
+        "NODO SELLADO // ONLINE",
+        380
+      );
+      scrambleElementText(
+        document.getElementById("resultUrl"),
+        shareUrl,
+        420
+      );
+      autoClosePaused = false;
+      startSuccessAutoClose();
     };
 
     window.igrisSettingsResult = function (ok, message) {
       const btn = document.getElementById("btnSaveSettings");
       btn.disabled = false;
-      btn.textContent = "Guardar y probar";
+      btn.querySelector("span").textContent = ">_ VINCULAR NODO";
+
       const fb = document.getElementById("settingsFeedback");
-      fb.textContent = message;
-      fb.className = "alert " + (ok ? "ok" : "error");
+      document.getElementById("settingsFeedbackText").textContent = message;
+      fb.className = "status-banner" + (ok ? "" : " error");
       fb.classList.remove("hidden");
-      if (ok && activeCapture) {
-        setTimeout(() => showView("capture"), 900);
+
+      if (ok) {
+        setTimeout(() => {
+          showView(activeCapture ? "capture" : "idle");
+        }, 850);
       }
     };
 
     let bannerTimer = null;
     window.igrisShowUpdateBanner = function (kind, text, autoHideWindow) {
       const b = document.getElementById("updateBanner");
-      b.textContent = text;
-      b.className = "alert " + (kind === "error" ? "error" : "ok");
+      document.getElementById("updateBannerText").textContent = text;
+      b.className = "status-banner" + (kind === "error" ? " error" : "");
       b.classList.remove("hidden");
       if (bannerTimer) clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => {

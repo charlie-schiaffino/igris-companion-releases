@@ -33,8 +33,8 @@ use wry::http::{header, Request, Response, StatusCode};
 use wry::WebViewBuilder;
 
 const UI_HTML: &str = include_str!("ui.html");
-const WINDOW_WIDTH: f64 = 400.0;
-const WINDOW_HEIGHT: f64 = 472.0;
+const WINDOW_WIDTH: f64 = 416.0;
+const WINDOW_HEIGHT: f64 = 458.0;
 
 #[derive(Debug)]
 enum AppEvent {
@@ -276,7 +276,7 @@ fn main() {
                             show_update_banner(
                                 &webview,
                                 "ok",
-                                &format!("✅ Ya tienes la última versión (v{ver})"),
+                                &format!("SYNC_OK // VERSION ACTUAL v{ver}"),
                                 false,
                             );
                         }
@@ -290,8 +290,8 @@ fn main() {
                         show_popup_window(&window);
                         show_update_banner(
                             &webview,
-                            "ok",
-                            &format!("⬇️ Nueva versión detectada (v{new_ver}). Auto-actualizando..."),
+                            "sync",
+                            &format!("PATCH_DETECTED // DESCARGANDO v{new_ver}..."),
                             false,
                         );
                     }
@@ -328,7 +328,7 @@ fn main() {
                                 show_update_banner(
                                     &webview,
                                     "ok",
-                                    &format!("✨ IGRIS Companion auto-actualizado a v{ver}"),
+                                    &format!("CORE_UPDATED // NODO ACTUALIZADO A v{ver}"),
                                     current_cfg.is_configured(),
                                 );
                             }
