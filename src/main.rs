@@ -389,7 +389,7 @@ fn main() {
                             if !current_cfg.is_configured() {
                                 hydrate_ui_config(&webview, &current_cfg, true);
                                 let _ = webview.evaluate_script(
-                                    "window.igrisSettingsResult(false, 'Configura tu ruta secreta, usuario y contraseña una vez para subir.');",
+                                    "window.igrisSettingsResult(false, 'Inicia sesión con tu usuario y contraseña del Vault para subir.');",
                                 );
                                 return;
                             }

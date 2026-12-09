@@ -224,6 +224,11 @@
     }
 
     /* Banner de estado / auto-updater */
+    .adv-block { margin: 4px 0 10px; border: 1px solid rgba(52, 211, 153, 0.15); border-radius: 8px; padding: 6px 10px; }
+    .adv-block summary { cursor: pointer; font-size: 10px; letter-spacing: 0.08em; color: #6b7280; list-style: none; }
+    .adv-block summary::-webkit-details-marker { display: none; }
+    .adv-block[open] summary { color: #34d399; margin-bottom: 8px; }
+    .adv-hint { margin: 6px 0 2px; font-size: 10px; color: #6b7280; }
     .status-banner {
       position: relative;
       z-index: 6;
@@ -1031,6 +1036,38 @@
         <div class="term-field">
           <label class="term-label">
             <svg class="icon-svg" viewBox="0 0 24 24">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>USUARIO</span>
+          </label>
+          <div class="term-input-wrap">
+            <span class="term-prefix">id$</span>
+            <input class="term-input" id="cfgUsername" type="text" placeholder="tu_usuario..." />
+          </div>
+        </div>
+
+        <div class="term-field">
+          <label class="term-label">
+            <svg class="icon-svg" viewBox="0 0 24 24">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>CONTRASEÑA</span>
+          </label>
+          <div class="term-input-wrap">
+            <span class="term-prefix">#</span>
+            <input class="term-input" id="cfgPassword" type="password" placeholder="tu_contraseña..." />
+          </div>
+        </div>
+      </div>
+
+      <details class="adv-block">
+        <summary>AVANZADO :: SERVIDOR (normalmente no se toca)</summary>
+      <div class="grid-2">
+        <div class="term-field">
+          <label class="term-label">
+            <svg class="icon-svg" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
               <path d="M2 12h20" />
@@ -1052,40 +1089,12 @@
           </label>
           <div class="term-input-wrap">
             <span class="term-prefix">/</span>
-            <input class="term-input" id="cfgSecretPath" type="text" placeholder="ruta_secreta" />
+            <input class="term-input" id="cfgSecretPath" type="text" placeholder="opcional" />
           </div>
         </div>
       </div>
-
-      <div class="grid-2">
-        <div class="term-field">
-          <label class="term-label">
-            <svg class="icon-svg" viewBox="0 0 24 24">
-              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            <span>OWNER_ID</span>
-          </label>
-          <div class="term-input-wrap">
-            <span class="term-prefix">id$</span>
-            <input class="term-input" id="cfgUsername" type="text" placeholder="propietario..." />
-          </div>
-        </div>
-
-        <div class="term-field">
-          <label class="term-label">
-            <svg class="icon-svg" viewBox="0 0 24 24">
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-            <span>MASTER_KEY</span>
-          </label>
-          <div class="term-input-wrap">
-            <span class="term-prefix">#</span>
-            <input class="term-input" id="cfgPassword" type="password" placeholder="clave_maestra..." />
-          </div>
-        </div>
-      </div>
+        <p class="adv-hint">La app entra solo con tu usuario y contraseña. Llena esto solo si usas otro servidor.</p>
+      </details>
 
       <div class="cyber-toggle" id="cfgClipboardRow">
         <div class="toggle-left">

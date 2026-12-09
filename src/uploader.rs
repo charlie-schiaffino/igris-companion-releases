@@ -69,21 +69,38 @@ fn build_client() -> Result<Client, String> {
         .map_err(|e| format!("No se pudo inicializar cliente HTTPS: {e}"))
 }
 
+/// Sin ruta secreta la app entra solo con usuario y contraseña (`/api/auth/app-login`);
+/// si alguien la llenó en "Avanzado", se usa el inicio de sesión normal del Studio.
+fn login_request(base_url: &str, cfg: &CompanionConfig) -> (String, serde_json::Value) {
+    let secret = cfg.normalized_secret_path();
+    if secret.is_empty() {
+        (
+            format!("{base_url}/api/auth/app-login"),
+            serde_json::json!({ "username": cfg.username.trim(), "password": cfg.password }),
+        )
+    } else {
+        (
+            format!("{base_url}/api/auth/login"),
+            serde_json::json!({
+                "secret_path": secret,
+                "username": cfg.username.trim(),
+                "password": cfg.password,
+            }),
+        )
+    }
+}
+
 fn authenticate(client: &Client, cfg: &CompanionConfig) -> Result<String, String> {
     if !cfg.is_configured() {
         return Err("Configura tu usuario y contraseña de Studio primero".to_string());
     }
 
     let base_url = cfg.normalized_server_url();
-    let login_url = format!("{base_url}/api/auth/login");
+    let (login_url, body) = login_request(&base_url, cfg);
 
     let res = client
         .post(&login_url)
-        .json(&serde_json::json!({
-            "secret_path": cfg.normalized_secret_path(),
-            "username": cfg.username.trim(),
-            "password": cfg.password,
-        }))
+        .json(&body)
         .send()
         .map_err(|e| format!("No se pudo conectar a {base_url}: {e}"))?;
 
@@ -461,5 +478,46 @@ pub fn human_bytes(bytes: u64) -> String {
         format!("{:.0} KB", b / KB)
     } else {
         format!("{bytes} B")
+    }
+}
+
+#[cfg(test)]
+mod login_tests {
+    use super::*;
+
+    fn cfg(secret: &str) -> CompanionConfig {
+        CompanionConfig {
+            secret_path: secret.into(),
+            username: " luz ".into(),
+            password: "clave".into(),
+            ..CompanionConfig::default()
+        }
+    }
+
+    #[test]
+    fn sin_ruta_secreta_usa_app_login_y_basta_usuario_y_contrasena() {
+        let c = cfg("");
+        assert!(c.is_configured());
+        let (url, body) = login_request("https://igris.app", &c);
+        assert_eq!(url, "https://igris.app/api/auth/app-login");
+        assert_eq!(body, serde_json::json!({ "username": "luz", "password": "clave" }));
+    }
+
+    #[test]
+    fn con_ruta_secreta_usa_el_login_del_studio() {
+        let (url, body) = login_request("https://igris.app", &cfg("/studio/"));
+        assert_eq!(url, "https://igris.app/api/auth/login");
+        assert_eq!(body["secret_path"], "studio");
+        assert_eq!(body["username"], "luz");
+    }
+
+    #[test]
+    fn sin_usuario_o_contrasena_no_esta_configurada() {
+        let mut c = cfg("");
+        c.password = "  ".into();
+        assert!(!c.is_configured());
+        c.password = "x".into();
+        c.username = String::new();
+        assert!(!c.is_configured());
     }
 }

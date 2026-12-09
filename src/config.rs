@@ -50,9 +50,9 @@ impl CompanionConfig {
         self.secret_path.trim().trim_matches('/').to_string()
     }
 
+    /// Basta con usuario y contraseña: la ruta secreta es opcional (la app entra por `/api/auth/app-login`).
     pub fn is_configured(&self) -> bool {
-        !self.normalized_secret_path().is_empty()
-            && !self.username.trim().is_empty()
+        !self.username.trim().is_empty()
             && !self.password.trim().is_empty()
     }
 }
