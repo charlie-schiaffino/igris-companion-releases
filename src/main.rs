@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 use tao::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
@@ -46,6 +47,8 @@ enum AppEvent {
     UploadFinished(Result<UploadSuccess, String>),
     ConfigTested(CompanionConfig, Result<String, String>),
     UpdateStatus(UpdateNotification, bool),
+    /// Paso de la animación que desliza la ventana hacia la derecha antes de esconderla.
+    SlideStep(u32),
 }
 
 #[derive(Deserialize)]
@@ -54,6 +57,8 @@ enum IpcCommand {
     Ready,
     Drag,
     Dismiss,
+    /// Esconde la ventana deslizándola hacia la derecha (cierre automático, sin cancelar nada).
+    SlideHide,
     GrabClipboard,
     CheckUpdate,
     Logout,
@@ -185,6 +190,8 @@ fn main() {
 
     let mut tray_icon = None;
     let mut current_cfg = initial_config;
+    // Posición donde empezó el deslizamiento de salida; None si no se está deslizando.
+    let mut slide_origin: Option<PhysicalPosition<i32>> = None;
     let loop_proxy = event_loop.create_proxy();
 
     event_loop.run(move |event, _, control_flow| {
@@ -274,7 +281,21 @@ fn main() {
                 }
 
                 AppEvent::CaptureDetected(item) => {
+                    slide_origin = None;
                     present_capture(&window, &webview, &active_capture, &current_cfg, item);
+                }
+
+                AppEvent::SlideStep(step) => {
+                    if let Some(origin) = slide_origin {
+                        if step >= SLIDE_STEPS {
+                            slide_origin = None;
+                            window.set_visible(false);
+                        } else {
+                            let width = window.outer_size().width as f64;
+                            let dx = slide_offset(step, width);
+                            window.set_outer_position(PhysicalPosition::new(origin.x + dx, origin.y));
+                        }
+                    }
                 }
 
                 AppEvent::UpdateStatus(status, manual) => match status {
@@ -350,6 +371,20 @@ fn main() {
                         IpcCommand::Dismiss => {
                             cancel_upload.store(true, Ordering::Relaxed);
                             window.set_visible(false);
+                        }
+                        IpcCommand::SlideHide => {
+                            if slide_origin.is_none() && window.is_visible() {
+                                slide_origin = window.outer_position().ok();
+                                let proxy = loop_proxy.clone();
+                                thread::spawn(move || {
+                                    for step in 1..=SLIDE_STEPS {
+                                        thread::sleep(Duration::from_millis(16));
+                                        if proxy.send_event(AppEvent::SlideStep(step)).is_err() {
+                                            break;
+                                        }
+                                    }
+                                });
+                            }
                         }
                         IpcCommand::CheckUpdate => {
                             let _ = manual_update_tx.send(());
@@ -531,6 +566,16 @@ fn main() {
     });
 }
 
+/// Cuadros de la animación de salida (unos 16 ms cada uno, ~0.26 s en total).
+const SLIDE_STEPS: u32 = 16;
+
+/// Cuánto se ha corrido la ventana hacia la derecha en el paso `step`: arranca lento y acelera,
+/// como las notificaciones de Windows, hasta salir del todo (ancho + un margen).
+fn slide_offset(step: u32, width: f64) -> i32 {
+    let t = (step as f64 / SLIDE_STEPS as f64).clamp(0.0, 1.0);
+    ((width + 24.0) * t * t * t).round() as i32
+}
+
 /// Duración de los avisos de actualización: el de "se actualizó" se queda más para que se alcance a leer.
 const BANNER_SHORT_MS: u32 = 4_200;
 const BANNER_LONG_MS: u32 = 8_000;
@@ -612,15 +657,95 @@ fn position_bottom_right(window: &Window) {
     let mon_size = monitor.size();
     let mon_pos = monitor.position();
 
-    let win_w = (WINDOW_WIDTH * scale).round() as i32;
-    let win_h = (WINDOW_HEIGHT * scale).round() as i32;
-    let margin_x = (18.0 * scale).round() as i32;
-    let taskbar_margin_y = (62.0 * scale).round() as i32;
+    // Área útil del monitor (sin la barra de tareas, esté donde esté). Si Windows no la da,
+    // se usa el monitor completo dejando espacio para una barra abajo.
+    let work = monitor_work_area(window).unwrap_or(WorkArea {
+        left: mon_pos.x,
+        top: mon_pos.y,
+        right: mon_pos.x + mon_size.width as i32,
+        bottom: mon_pos.y + mon_size.height as i32 - (48.0 * scale).round() as i32,
+    });
 
-    let x = mon_pos.x + (mon_size.width as i32) - win_w - margin_x;
-    let y = mon_pos.y + (mon_size.height as i32) - win_h - taskbar_margin_y;
+    let outer = window.outer_size();
+    let win_w = (outer.width as i32).max((WINDOW_WIDTH * scale).round() as i32);
+    let win_h = (outer.height as i32).max((WINDOW_HEIGHT * scale).round() as i32);
+    let margin = (14.0 * scale).round() as i32;
 
-    window.set_outer_position(PhysicalPosition::new(x.max(12), y.max(12)));
+    let (x, y) = bottom_right_in(work, win_w, win_h, margin);
+    window.set_outer_position(PhysicalPosition::new(x, y));
+}
+
+/// Rectángulo en píxeles físicos (izquierda, arriba, derecha, abajo).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct WorkArea {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+/// Esquina inferior derecha del área útil, separada `margin` del borde y de la barra de tareas.
+/// Si la ventana no cabe, se pega arriba a la izquierda del área en vez de salirse de ella.
+fn bottom_right_in(work: WorkArea, win_w: i32, win_h: i32, margin: i32) -> (i32, i32) {
+    let x = (work.right - win_w - margin).max(work.left);
+    let y = (work.bottom - win_h - margin).max(work.top);
+    (x, y)
+}
+
+#[cfg(target_os = "windows")]
+fn monitor_work_area(window: &Window) -> Option<WorkArea> {
+    use tao::platform::windows::WindowExtWindows;
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+
+    let hwnd = window.hwnd() as windows_sys::Win32::Foundation::HWND;
+    // SAFETY: hwnd es la ventana viva de tao; MONITORINFO se inicializa con su tamaño.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if monitor.is_null() {
+            return None;
+        }
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return None;
+        }
+        let r = info.rcWork;
+        Some(WorkArea { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn monitor_work_area(_window: &Window) -> Option<WorkArea> {
+    None
+}
+
+#[cfg(test)]
+mod position_tests {
+    use super::*;
+
+    #[test]
+    fn queda_arriba_de_la_barra_de_tareas() {
+        // Pantalla 2560x1440 con barra de 72 px abajo: el área útil termina en 1368.
+        let work = WorkArea { left: 0, top: 0, right: 2560, bottom: 1368 };
+        let (x, y) = bottom_right_in(work, 624, 687, 21);
+        assert_eq!((x, y), (2560 - 624 - 21, 1368 - 687 - 21));
+        assert!(y + 687 <= 1368);
+    }
+
+    #[test]
+    fn respeta_barra_a_la_derecha_y_segundo_monitor() {
+        let work = WorkArea { left: 1920, top: 0, right: 3792, bottom: 1080 };
+        let (x, _) = bottom_right_in(work, 416, 458, 14);
+        assert_eq!(x, 3792 - 416 - 14);
+    }
+
+    #[test]
+    fn si_no_cabe_no_se_sale_del_area() {
+        let work = WorkArea { left: 0, top: 0, right: 800, bottom: 400 };
+        assert_eq!(bottom_right_in(work, 900, 500, 10), (0, 0));
+    }
 }
 
 /// Sirve la interfaz HTML embebida y el streaming con soporte HTTP Range para previsualizar fotos y videos MP4.
@@ -815,5 +940,19 @@ mod icon_tests {
         let right = px(&rgba, size, c + 24, c);
         assert!(left[1] > left[2], "lado izquierdo verdoso: {left:?}");
         assert!(right[2] > right[1], "lado derecho morado: {right:?}");
+    }
+}
+
+#[cfg(test)]
+mod slide_tests {
+    use super::*;
+
+    #[test]
+    fn el_deslizamiento_arranca_lento_y_termina_fuera_de_pantalla() {
+        assert_eq!(slide_offset(0, 400.0), 0);
+        let mitad = slide_offset(SLIDE_STEPS / 2, 400.0);
+        assert!(mitad > 0 && mitad < 424 / 4, "a la mitad apenas se ha movido: {mitad}");
+        assert_eq!(slide_offset(SLIDE_STEPS, 400.0), 424);
+        assert_eq!(slide_offset(SLIDE_STEPS + 5, 400.0), 424);
     }
 }

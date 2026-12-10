@@ -776,6 +776,12 @@
       animation: depleteBar 4.5s linear forwards;
     }
 
+    #captureHideBar { z-index: 3; opacity: 0; }
+    #captureHideBar.capture-run {
+      opacity: 1;
+      animation: depleteBar var(--hide-ms, 8000ms) linear forwards;
+    }
+
     @keyframes depleteBar {
       from { transform: scaleX(1); }
       to { transform: scaleX(0); }
@@ -868,6 +874,7 @@
     <!-- VISTA 1: CAPTURA / SUBIDA EN CURSO -->
     <div class="view" id="viewCapture">
       <div class="preview-stage">
+        <div class="autoclose-bar" id="captureHideBar"></div>
         <img id="previewImg" class="hidden" alt="Preview" />
         <video id="previewVideo" class="hidden" muted autoplay loop playsinline controls></video>
         <div class="preview-scan-overlay hidden" id="uploadLaser"></div>
@@ -1325,15 +1332,61 @@
       bar.classList.add("running");
       autoCloseTimer = setTimeout(() => {
         if (!autoClosePaused) {
-          postIpc({ cmd: "dismiss" });
+          postIpc({ cmd: "slide_hide" });
         }
       }, 4500);
     }
+
+    // Captura nueva: si no la tocas, la ventana se desliza a la derecha y se esconde
+    // (la captura sigue lista en la bandeja). Pasar el ratón la pausa; escribir o subir la cancela.
+    const CAPTURE_HIDE_MS = 8000;
+    let captureHideTimer = null;
+    let captureTouched = false;
+
+    function stopCaptureAutoHide() {
+      if (captureHideTimer) {
+        clearTimeout(captureHideTimer);
+        captureHideTimer = null;
+      }
+      document.getElementById("captureHideBar").classList.remove("capture-run");
+    }
+
+    function startCaptureAutoHide() {
+      stopCaptureAutoHide();
+      if (captureTouched || isUploading || currentView !== "capture") return;
+      const bar = document.getElementById("captureHideBar");
+      bar.style.setProperty("--hide-ms", CAPTURE_HIDE_MS + "ms");
+      void bar.offsetWidth;
+      bar.classList.add("capture-run");
+      captureHideTimer = setTimeout(() => {
+        captureHideTimer = null;
+        bar.classList.remove("capture-run");
+        if (!captureTouched && !isUploading && currentView === "capture") {
+          postIpc({ cmd: "slide_hide" });
+        }
+      }, CAPTURE_HIDE_MS);
+    }
+
+    document.getElementById("btnUpload").addEventListener("click", () => {
+      captureTouched = true;
+      stopCaptureAutoHide();
+    });
+
+    ["inputTitle", "inputPassword"].forEach((id) => {
+      ["focus", "input"].forEach((ev) =>
+        document.getElementById(id).addEventListener(ev, () => {
+          captureTouched = true;
+          stopCaptureAutoHide();
+        })
+      );
+    });
 
     document.getElementById("hudFrame").addEventListener("mouseenter", () => {
       if (currentView === "success") {
         autoClosePaused = true;
         clearAutoClose();
+      } else if (currentView === "capture") {
+        stopCaptureAutoHide();
       }
     });
 
@@ -1341,11 +1394,14 @@
       if (currentView === "success" && autoClosePaused) {
         autoClosePaused = false;
         startSuccessAutoClose();
+      } else if (currentView === "capture") {
+        startCaptureAutoHide();
       }
     });
 
     function showView(name) {
       clearAutoClose();
+      if (name !== "capture") stopCaptureAutoHide();
       if (name !== "settings") {
         previousNonSettingsView = name;
       }
@@ -1625,10 +1681,13 @@
         "> " + item.source_label.toUpperCase();
 
       showView("capture");
+      captureTouched = false;
+      startCaptureAutoHide();
     };
 
     window.igrisUploadProgress = function (pct, label) {
       isUploading = true;
+      stopCaptureAutoHide();
       document.getElementById("preUploadControls").classList.add("hidden");
       document.getElementById("uploadLaser").classList.remove("hidden");
       const upBtn = document.getElementById("btnUpload");
