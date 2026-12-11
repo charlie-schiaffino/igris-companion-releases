@@ -1,6 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod config;
+mod toast;
 mod updater;
 mod uploader;
 mod watcher;
@@ -93,6 +94,9 @@ fn main() {
     let just_updated_to: Option<String> = args
         .iter()
         .find_map(|a| a.strip_prefix("--updated-to=").map(str::to_string));
+    if let Some(ver) = just_updated_to.as_deref() {
+        toast::show_update_toast(toast::UpdateToastKind::Updated, ver, igris_icon_rgba(64), 64);
+    }
 
     let initial_config = load_config();
     sync_windows_autostart(initial_config.start_with_windows);
@@ -311,6 +315,12 @@ fn main() {
                         }
                     }
                     UpdateNotification::Downloading(new_ver) => {
+                        toast::show_update_toast(
+                            toast::UpdateToastKind::Downloading,
+                            &new_ver,
+                            igris_icon_rgba(64),
+                            64,
+                        );
                         if let Some(tray) = tray_icon.as_ref() {
                             let _ = tray.set_tooltip(Some(format!(
                                 "IGRIS Companion · Auto-actualizando a v{new_ver}..."
