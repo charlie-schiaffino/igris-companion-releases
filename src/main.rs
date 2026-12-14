@@ -1,12 +1,16 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod config;
+mod recorder;
 mod toast;
 mod updater;
 mod uploader;
 mod watcher;
 
 use arboard::Clipboard;
+use global_hotkey::hotkey::{Code, HotKey, Modifiers};
+use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use recorder::{ActiveRecording, RecordTarget, RecorderEvent};
 use config::{
     discover_watch_dirs, load_config, save_config, sync_windows_autostart, CompanionConfig,
 };
@@ -30,7 +34,7 @@ use updater::{
 use uploader::{
     guess_mime, test_connection, upload_capture, UploadOptions, UploadProgressReport, UploadSuccess,
 };
-use watcher::{grab_current_clipboard_screenshot, spawn_capture_watchers, CaptureItem};
+use watcher::{grab_current_clipboard_screenshot, spawn_capture_watchers, CaptureItem, CaptureKind};
 use wry::http::{header, Request, Response, StatusCode};
 use wry::WebViewBuilder;
 
@@ -50,7 +54,14 @@ enum AppEvent {
     UpdateStatus(UpdateNotification, bool),
     /// Paso de la animación que desliza la ventana hacia la derecha antes de esconderla.
     SlideStep(u32),
+    /// Avisos de la grabación de pantalla (cuenta atrás, inicio, archivo listo).
+    Recorder(RecorderEvent),
+    /// Atajo global Ctrl+Alt+R: graba la ventana al frente o detiene la grabación.
+    HotKey(GlobalHotKeyEvent),
 }
+
+/// Atajo para grabar o detener desde el juego, sin salir de la pantalla completa.
+const RECORD_HOTKEY_LABEL: &str = "Ctrl+Alt+R";
 
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
@@ -61,6 +72,8 @@ enum IpcCommand {
     /// Esconde la ventana deslizándola hacia la derecha (cierre automático, sin cancelar nada).
     SlideHide,
     GrabClipboard,
+    /// Botón GRABAR de la ventanita: abre el selector de ventana o pantalla, o detiene.
+    ToggleRecording,
     CheckUpdate,
     Logout,
     CopyUrl {
@@ -115,6 +128,18 @@ fn main() {
             let _ = proxy.send_event(AppEvent::TrayEvent(ev));
         }));
     }
+    {
+        let proxy = event_loop.create_proxy();
+        GlobalHotKeyEvent::set_event_handler(Some(move |ev| {
+            let _ = proxy.send_event(AppEvent::HotKey(ev));
+        }));
+    }
+    let record_hotkey = HotKey::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyR);
+    let hotkey_manager = GlobalHotKeyManager::new().ok();
+    let hotkey_ok = hotkey_manager
+        .as_ref()
+        .map(|m| m.register(record_hotkey).is_ok())
+        .unwrap_or(false);
     {
         let proxy = event_loop.create_proxy();
         MenuEvent::set_event_handler(Some(move |ev| {
@@ -176,6 +201,7 @@ fn main() {
         None,
     );
     let item_clip = MenuItem::new("Subir captura del portapapeles", true, None);
+    let item_record = MenuItem::new(record_menu_label(false, hotkey_ok), true, None);
     let item_pause = CheckMenuItem::new("Pausar detección Win+Shift+S", true, false, None);
     let item_check_update = MenuItem::new("Buscar actualización ahora", true, None);
     let item_settings = MenuItem::new("Configuración...", true, None);
@@ -183,6 +209,7 @@ fn main() {
 
     let _ = tray_menu.append_items(&[
         &item_open,
+        &item_record,
         &item_clip,
         &PredefinedMenuItem::separator(),
         &item_pause,
@@ -197,6 +224,8 @@ fn main() {
     // Posición donde empezó el deslizamiento de salida; None si no se está deslizando.
     let mut slide_origin: Option<PhysicalPosition<i32>> = None;
     let loop_proxy = event_loop.create_proxy();
+    let mut recording: Option<ActiveRecording> = None;
+    let _hotkey_manager = hotkey_manager;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -243,6 +272,8 @@ fn main() {
                         let _ =
                             webview.evaluate_script("window.igrisShowIdle && window.igrisShowIdle();");
                         show_popup_window(&window);
+                    } else if menu_ev.id == item_record.id() {
+                        toggle_recording(&mut recording, RecordTarget::Picker, &loop_proxy);
                     } else if menu_ev.id == item_clip.id() {
                         let next_id = {
                             let mut g = manual_seq.lock().unwrap();
@@ -283,6 +314,77 @@ fn main() {
                         *control_flow = ControlFlow::Exit;
                     }
                 }
+
+                AppEvent::HotKey(ev) => {
+                    if ev.id() == record_hotkey.id() && ev.state() == HotKeyState::Pressed {
+                        toggle_recording(&mut recording, RecordTarget::Foreground, &loop_proxy);
+                    }
+                }
+
+                AppEvent::Recorder(rec_ev) => match rec_ev {
+                    RecorderEvent::Countdown(n) => {
+                        let _ = webview.evaluate_script(&format!(
+                            "window.igrisRecCountdown && window.igrisRecCountdown({n}, {});",
+                            serde_json::to_string(RECORD_HOTKEY_LABEL).unwrap_or_default()
+                        ));
+                        show_popup_without_focus(&window);
+                    }
+                    RecorderEvent::Started { label, fps } => {
+                        window.set_visible(false);
+                        item_record.set_text(record_menu_label(true, hotkey_ok));
+                        if let Some(tray) = tray_icon.as_ref() {
+                            let _ = tray.set_tooltip(Some(format!(
+                                "IGRIS · Grabando {label} a {fps} FPS · {RECORD_HOTKEY_LABEL} para detener"
+                            )));
+                        }
+                    }
+                    RecorderEvent::Finished(result) => {
+                        let secs = recording.take().map(|r| r.elapsed().as_secs()).unwrap_or(0);
+                        item_record.set_text(record_menu_label(false, hotkey_ok));
+                        if let Some(tray) = tray_icon.as_ref() {
+                            let _ = tray.set_tooltip(Some(format!(
+                                "IGRIS Companion v{CURRENT_VERSION} · Win+Shift+S activo"
+                            )));
+                        }
+                        match result {
+                            Ok(path) => {
+                                let seq = {
+                                    let mut g = manual_seq.lock().unwrap();
+                                    *g += 1;
+                                    *g
+                                };
+                                let item = recording_capture_item(seq, path, secs);
+                                if let Ok(mut g) = active_capture.lock() {
+                                    *g = Some(item.clone());
+                                }
+                                send_capture_to_js(
+                                    &webview,
+                                    &item,
+                                    current_cfg.optimize_videos,
+                                    current_cfg.transcribe_videos,
+                                );
+                                show_popup_without_focus(&window);
+                                // Al cortar se sube sola, como pidió el dueño; sin sesión queda lista para subir.
+                                if current_cfg.is_configured() {
+                                    let _ = webview.evaluate_script(
+                                        "window.igrisAutoUpload && window.igrisAutoUpload();",
+                                    );
+                                }
+                            }
+                            Err(msg) => {
+                                let _ = webview.evaluate_script(
+                                    "window.igrisRecCountdownEnd && window.igrisRecCountdownEnd();",
+                                );
+                                if msg != recorder::CANCELED {
+                                    show_popup_without_focus(&window);
+                                    show_update_banner(&webview, "error", &msg, false, BANNER_LONG_MS);
+                                } else {
+                                    window.set_visible(false);
+                                }
+                            }
+                        }
+                    }
+                },
 
                 AppEvent::CaptureDetected(item) => {
                     slide_origin = None;
@@ -398,6 +500,10 @@ fn main() {
                         }
                         IpcCommand::CheckUpdate => {
                             let _ = manual_update_tx.send(());
+                        }
+                        IpcCommand::ToggleRecording => {
+                            window.set_visible(false);
+                            toggle_recording(&mut recording, RecordTarget::Picker, &loop_proxy);
                         }
                         IpcCommand::GrabClipboard => {
                             let next_id = {
@@ -647,6 +753,68 @@ fn hydrate_ui_config(webview: &wry::WebView, cfg: &CompanionConfig, open_setting
             "window.igrisHydrateConfig && window.igrisHydrateConfig({cfg_json}, {dirs_json}, {open_settings}, {ver_json});"
         ));
     }
+}
+
+/// Texto del botón de grabar del menú de la bandeja.
+fn record_menu_label(recording: bool, hotkey_ok: bool) -> String {
+    match (recording, hotkey_ok) {
+        (true, true) => format!("Detener grabación ({RECORD_HOTKEY_LABEL})"),
+        (true, false) => "Detener grabación".to_string(),
+        (false, true) => format!("Grabar pantalla o ventana... ({RECORD_HOTKEY_LABEL} graba la ventana al frente)"),
+        (false, false) => "Grabar pantalla o ventana...".to_string(),
+    }
+}
+
+/// Empieza a grabar o, si ya se está grabando (o en la cuenta atrás), detiene.
+fn toggle_recording(
+    recording: &mut Option<ActiveRecording>,
+    target: RecordTarget,
+    proxy: &tao::event_loop::EventLoopProxy<AppEvent>,
+) {
+    if let Some(active) = recording.as_ref() {
+        active.stop();
+        return;
+    }
+    let proxy = proxy.clone();
+    let path = recorder::recordings_dir().join(recorder::recording_file_name_now());
+    *recording = Some(recorder::start(target, path, move |ev| {
+        let _ = proxy.send_event(AppEvent::Recorder(ev));
+    }));
+}
+
+/// La grabación terminada, lista para el mismo flujo de subida que las capturas.
+fn recording_capture_item(seq: u64, path: std::path::PathBuf, secs: u64) -> CaptureItem {
+    let filename = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "grabacion.mp4".to_string());
+    let size_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    CaptureItem {
+        seq,
+        kind: CaptureKind::Video,
+        path,
+        filename,
+        size_bytes,
+        width: None,
+        height: None,
+        source_label: format!("Grabación de pantalla · {}", recorder::format_elapsed(secs)),
+    }
+}
+
+/// Muestra la ventanita sin quitarle el foco al juego (no lo saca de pantalla completa).
+fn show_popup_without_focus(window: &Window) {
+    position_bottom_right(window);
+    #[cfg(target_os = "windows")]
+    {
+        use tao::platform::windows::WindowExtWindows;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        unsafe {
+            ShowWindow(window.hwnd() as _, SW_SHOWNOACTIVATE);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    window.set_visible(true);
+    window.set_always_on_top(true);
 }
 
 fn show_popup_window(window: &Window) {

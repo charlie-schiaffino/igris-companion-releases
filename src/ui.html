@@ -654,6 +654,43 @@
       color: #d1fae5;
     }
 
+    /* Grabación de pantalla: botón rojo y cuenta atrás */
+    .btn-rec {
+      width: 100%;
+      margin-top: auto;
+      margin-bottom: 8px;
+      background: rgba(248, 113, 113, 0.1);
+      border-color: rgba(248, 113, 113, 0.42);
+      color: #fecaca;
+    }
+
+    .btn-rec:hover:not(:disabled) {
+      background: rgba(248, 113, 113, 0.2);
+      border-color: var(--danger);
+      color: #fff1f2;
+    }
+
+    .btn-rec + .actions-row {
+      margin-top: 0;
+    }
+
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.8);
+    }
+
+    .rec-count {
+      font-family: var(--mono);
+      font-size: 88px;
+      font-weight: 700;
+      line-height: 1;
+      color: #fecaca;
+      text-shadow: 0 0 28px rgba(248, 113, 113, 0.55);
+    }
+
     /* VISTA ÉXITO: Animación Hacker de Nodo Desplegado */
     .deploy-hero {
       flex: 1;
@@ -1043,7 +1080,7 @@
 
         <div style="font-size:12px;color:#8bb5a5;line-height:1.55;max-width:320px;">
           Captura pantalla o graba video con <span class="kbd-tag">Win + Shift + S</span>.<br />
-          El terminal interceptará el archivo al instante para inyectarlo en tu bóveda.
+          Para grabar un juego a sus FPS, presiona <span class="kbd-tag">Ctrl + Alt + R</span> con el juego al frente; otra vez para cortar y subir.
         </div>
       </div>
 
@@ -1052,6 +1089,11 @@
         <span class="session-label" id="sessionLabel">No has iniciado sesión</span>
         <button class="session-btn" id="btnSession" type="button">Iniciar sesión</button>
       </div>
+
+      <button class="btn btn-rec" id="btnRecord" type="button">
+        <span class="rec-dot"></span>
+        <span>GRABAR PANTALLA O VENTANA</span>
+      </button>
 
       <div class="actions-row">
         <button class="btn btn-muted" id="btnGrabClipboard" type="button">
@@ -1064,6 +1106,19 @@
         <button class="btn btn-cyber" id="btnMinimizeTray" type="button">
           <span>&gt;_ MODO STEALTH</span>
         </button>
+      </div>
+    </div>
+
+    <div class="view hidden" id="viewRec">
+      <div class="idle-stage">
+        <div class="rec-count" id="recCount">3</div>
+        <div style="font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:0.1em;color:#fecaca;">
+          LA GRABACIÓN EMPIEZA EN...
+        </div>
+        <div style="font-size:12px;color:#8bb5a5;line-height:1.55;max-width:320px;">
+          Para cortar presiona <span class="kbd-tag" id="recHotkey">Ctrl+Alt+R</span> o usa el ícono de la bandeja.
+          Al cortar se sube sola a IGRIS.
+        </div>
       </div>
     </div>
 
@@ -1299,6 +1354,7 @@
       success: document.getElementById("viewSuccess"),
       idle: document.getElementById("viewIdle"),
       settings: document.getElementById("viewSettings"),
+      rec: document.getElementById("viewRec"),
     };
 
     let currentView = "idle";
@@ -1434,6 +1490,26 @@
     document.getElementById("btnMinimizeTray").addEventListener("click", () => {
       postIpc({ cmd: "dismiss" });
     });
+
+    document.getElementById("btnRecord").addEventListener("click", () => {
+      postIpc({ cmd: "toggle_recording" });
+    });
+
+    // Cuenta atrás de la grabación (la ventanita aparece sin quitarle el foco al juego).
+    window.igrisRecCountdown = function (n, hotkey) {
+      document.getElementById("recCount").textContent = String(n);
+      if (hotkey) document.getElementById("recHotkey").textContent = hotkey;
+      if (currentView !== "rec") showView("rec");
+    };
+
+    window.igrisRecCountdownEnd = function () {
+      if (currentView === "rec") showView("idle");
+    };
+
+    // Al cortar la grabación se sube sola, con las opciones por defecto.
+    window.igrisAutoUpload = function () {
+      document.getElementById("btnUpload").click();
+    };
 
     document.getElementById("btnGrabClipboard").addEventListener("click", () => {
       postIpc({ cmd: "grab_clipboard" });
